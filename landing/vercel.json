@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": null,
+  "installCommand": null,
+  "outputDirectory": ".",
+  "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/baixar",
+      "destination": "https://expo.dev/artifacts/eas/XUxuxNtaNtLWFz0EE10xg4XREqfdUM4xylFj6wNdnKE.apk",
+      "permanent": false
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(img|assets)/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }]
+    }
+  ]
+}

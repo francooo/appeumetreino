@@ -41,5 +41,5 @@ yarn-error.*
 .env
 
 # skill de design: caches e prints locais
-public/.taste-skill/
-public/shots/
+landing/.taste-skill/
+landing/shots/
