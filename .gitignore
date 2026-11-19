@@ -39,3 +39,7 @@ yarn-error.*
 .vercel
 
 .env
+
+# skill de design: caches e prints locais
+public/.taste-skill/
+public/shots/
