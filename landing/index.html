@@ -92,6 +92,22 @@
   /* o celular tem a altura do rótulo: inteiro no quadro, nenhum texto cortado */
   #tabela .frame--split { --ratio: 0px; }
   .device--live { aspect-ratio: auto; width: min(100%, 330px); background: #fff; }
+  /* telas baixas (notebook com o navegador, zoom de 125%): o rótulo diminui para caber numa tela */
+  @media (min-width: 640px) and (max-height: 880px) { .device--live { zoom: .86; } }
+  @media (min-width: 640px) and (max-height: 780px) { .device--live { zoom: .76; } #tabela .frame--split { padding-block: var(--s-5); } }
+  @media (min-width: 640px) and (max-height: 690px) { .device--live { zoom: .68; } }
+  @media (min-width: 640px) and (max-height: 610px) { .device--live { zoom: .6; } }
+  /* fechamento: o botão grande não encolhe quando a tela é baixa (o texto vazava sobre o rodapé) */
+  .closing__cta > .btn--xl { flex-shrink: 0; }
+  /* em telas baixas a linha do fechamento tem a altura do que contém (o kit a deixa encolher abaixo do botão) */
+  @media (min-width: 640px) and (max-height: 880px) {
+    footer.closing { height: auto; min-height: 100svh; }
+    footer.closing > .wrap { height: auto; grid-template-rows: auto auto; }
+    footer.closing .closing__cta { min-height: auto; }
+  }
+  /* calorias em telas baixas: o quadro do celular fica mais baixo para a seção caber numa tela */
+  @media (min-width: 1024px) and (max-height: 780px) { #calorias .frame--split { --ratio: 86%; } }
+  @media (min-width: 1024px) and (max-height: 690px) { #calorias .frame--split { --ratio: 74%; } }
   /* no celular a seção passa de uma tela: ocupa duas inteiras, o quadro do rótulo cresce até o fim */
   @media (max-width: 639px) {
     main > #tabela { min-height: calc(2 * 100lvh); display: flex; flex-direction: column; }
