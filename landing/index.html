@@ -7,7 +7,7 @@
 <meta name="description" content="Fotografe seus equipamentos, escolha seu nível e receba o treino do dia com séries, repetições e peso sugerido. Grátis para Android.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Eu me treino: app de treino em casa para Android">
-<meta property="og:description" content="Treino do dia montado com os equipamentos que você tem em casa, e medidor de calorias com foto do prato.">
+<meta property="og:description" content="Treino do dia montado com os equipamentos que você tem em casa, e calorias da foto do prato com tabela nutricional de fontes oficiais.">
 <meta property="og:image" content="share.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -88,6 +88,39 @@
   @media (max-width: 639px) { #calorias .stage > .shot { width: 200px; top: var(--s-5); } }
   /* depois da regra base: no tablet o celular das calorias fica com 240px */
   @media (min-width: 640px) and (max-width: 1023px) { #calorias .stage > .shot { width: 300px; top: var(--s-6); } }
+  /* tabela nutricional: a tela da refeição do app em HTML, no mesmo celular das outras telas */
+  /* o celular tem a altura do rótulo: inteiro no quadro, nenhum texto cortado */
+  #tabela .frame--split { --ratio: 0px; }
+  .device--live { aspect-ratio: auto; width: min(100%, 330px); background: #fff; }
+  /* no celular a seção passa de uma tela: ocupa duas inteiras, o quadro do rótulo cresce até o fim */
+  @media (max-width: 639px) {
+    main > #tabela { min-height: calc(2 * 100lvh); display: flex; flex-direction: column; }
+    #tabela > .wrap, #tabela .grid { flex: 1; display: flex; flex-direction: column; }
+    /* título e rótulo primeiro; a lista das fontes depois do rótulo */
+    #tabela .grid { gap: var(--s-5); }
+    #tabela .grid > .span-5 { display: contents; }
+    #tabela .grid > .frame { order: 2; flex: 1; align-items: flex-start; padding: var(--s-5) var(--s-4); }
+    #tabela .grid .rows { order: 3; }
+  }
+  .label { padding: 22px 18px; color: #111318; font: 400 13px/1.35 var(--font-text); }
+  .label p { margin: 0; }
+  .label__title { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+  .label__sub { color: #626875; font-size: 12px; margin-top: 2px !important; }
+  .label__rule { height: 6px; background: #111318; margin: 10px 0 2px; }
+  .label__row { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid #e4e2da; }
+  .label__row span:last-child { font-weight: 500; }
+  .label__row--kcal { border-bottom: 3px solid #111318; font-weight: 700; }
+  .label__row--kcal span:last-child { font-weight: 700; }
+  .label__row--sub span:first-child { padding-left: 14px; color: #626875; }
+  .label__items { font-weight: 700; font-size: 14px; margin-top: 16px !important; }
+  .label__item { padding: 7px 0; border-top: 1px solid #e4e2da; display: grid; gap: 6px; }
+  .label__item:first-of-type { border-top: 0; }
+  .label__line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .label__line b { font-weight: 500; }
+  .label__line b:last-child { font-weight: 700; }
+  .label__src { padding: 2px 7px; border-radius: 7px; background: #e3f4e8; color: #1f6b3a; font-size: 11px; font-weight: 500; }
+  .label__g { min-width: 58px; padding: 5px 8px; border: 1.5px solid #e4e2da; border-radius: 9px; text-align: right; font-weight: 500; }
+  @media (max-width: 639px) { .label { padding: 16px 14px; font-size: 12px; } .label__title { font-size: 16px; } }
 </style>
 </head>
 <body>
@@ -115,6 +148,7 @@
             <div class="menu-col span-3">
               <p class="t-label">Alimentação</p>
               <a href="#calorias">Medidor de calorias<span>Foto do prato e meta diária</span></a>
+              <a href="#tabela">Tabela nutricional<span>TACO, USDA e código de barras</span></a>
               <a href="#faq">Dúvidas sobre o app<span>Instalação, conta e preço</span></a>
             </div>
             <a class="menu-card span-3 start-10" href="#como">
@@ -208,7 +242,7 @@
       <div class="grid grid--top">
         <div class="span-5 stack-6">
           <h2 id="calorias-h">Medidor de calorias no app</h2>
-          <p class="t-lead">Tire uma foto do prato e o app estima as calorias de cada alimento. Você confere, ajusta e salva.</p>
+          <p class="t-lead">Tire uma foto do prato e o app reconhece cada alimento. Você confere as porções, ajusta e salva.</p>
           <ul class="rows">
             <li><span class="rows__name">Meta diária de 2.000 kcal, que você ajusta</span></li>
             <li><span class="rows__name">Peso com gráfico dos últimos 7 dias</span></li>
@@ -216,6 +250,45 @@
           </ul>
         </div>
         <div class="frame frame--split span-6 start-7"><div class="stage stage--fade-b"><div class="shot device"><img src="img/tela-calorias.webp" srcset="img/tela-calorias-240.webp 240w, img/tela-calorias-360.webp 360w, img/tela-calorias.webp 720w" sizes="(max-width: 639px) 200px, 320px" alt="Tela do medidor de calorias com consumo do dia, almoço registrado e peso corporal" loading="lazy" width="720" height="1280" data-source="client" data-subject="tela de calorias"></div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="tabela" aria-labelledby="tabela-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-6">
+          <h2 id="tabela-h">Tabela nutricional de cada refeição</h2>
+          <p class="t-lead">A foto só diz o que está no prato. As calorias vêm de tabelas oficiais, e cada alimento mostra de onde veio o número.</p>
+          <ul class="rows">
+            <li><span class="rows__name">Tabela TACO, da Unicamp, para a comida brasileira</span></li>
+            <li><span class="rows__name">Tabela USDA para o que a TACO não tem</span></li>
+            <li><span class="rows__name">Código de barras traz o rótulo do produto</span></li>
+            <li><span class="rows__name">Gramas editáveis, com o total refeito na hora</span></li>
+          </ul>
+        </div>
+        <div class="frame frame--split span-6 start-7">
+          <div class="device device--live" role="img" aria-label="Tela da refeição com a tabela nutricional: 511 kcal no total, com arroz, feijão e frango da Tabela TACO e tomate seco da Tabela USDA">
+            <div class="label" aria-hidden="true">
+              <p class="label__title">Tabela nutricional</p>
+              <p class="label__sub">Total da refeição</p>
+              <div class="label__rule"></div>
+              <div class="label__row label__row--kcal"><span>Valor energético</span><span>511 kcal</span></div>
+              <div class="label__row"><span>Carboidratos</span><span>66,9 g</span></div>
+              <div class="label__row label__row--sub"><span>Açúcares</span><span>7,5 g</span></div>
+              <div class="label__row"><span>Proteínas</span><span>49,8 g</span></div>
+              <div class="label__row"><span>Gorduras totais</span><span>4,4 g</span></div>
+              <div class="label__row label__row--sub"><span>Gorduras saturadas</span><span>1,6 g</span></div>
+              <div class="label__row"><span>Fibras</span><span>13,4 g</span></div>
+              <div class="label__row"><span>Sódio</span><span>85 mg</span></div>
+              <p class="label__items">Alimentos</p>
+              <div class="label__item"><div class="label__line"><b>Arroz branco cozido</b><b>192 kcal</b></div><div class="label__line"><span class="label__src">Tabela TACO</span><span class="label__g">150 g</span></div></div>
+              <div class="label__item"><div class="label__line"><b>Feijão carioca cozido</b><b>76 kcal</b></div><div class="label__line"><span class="label__src">Tabela TACO</span><span class="label__g">100 g</span></div></div>
+              <div class="label__item"><div class="label__line"><b>Peito de frango grelhado</b><b>191 kcal</b></div><div class="label__line"><span class="label__src">Tabela TACO</span><span class="label__g">120 g</span></div></div>
+              <div class="label__item"><div class="label__line"><b>Tomate seco</b><b>52 kcal</b></div><div class="label__line"><span class="label__src">Tabela USDA</span><span class="label__g">20 g</span></div></div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -259,11 +332,11 @@
         </div>
         <div class="span-2 footer__col"><h3>Telas</h3><ul><li><a href="#telas">Treino do dia</a></li><li><a href="#telas">Perfil</a></li></ul></div>
         <div class="span-2 footer__col"><h3>Passos</h3><ul><li><a href="#como">Nível</a></li><li><a href="#como">Equipamentos</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Calorias</h3><ul><li><a href="#calorias">Foto do prato</a></li><li><a href="#calorias">Peso</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Calorias</h3><ul><li><a href="#calorias">Foto do prato</a></li><li><a href="#tabela">Tabela nutricional</a></li></ul></div>
         <div class="span-2 footer__col"><h3>Dúvidas</h3><ul><li><a href="#faq">Instalação</a></li><li><a href="#faq">Conta</a></li></ul></div>
       </div>
       <div class="footer__legal">
-        <span>&copy; 2026 Eu me treino &nbsp; Android e Google são marcas dos seus donos.</span>
+        <span>&copy; 2026 Eu me treino &nbsp; Android e Google são marcas dos seus donos. Tabela TACO: NEPA/Unicamp. Tabela USDA: FoodData Central. Rótulos: Open Food Facts.</span>
         <div class="socials"></div>
       </div>
     </div>
