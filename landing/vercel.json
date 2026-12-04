@@ -8,7 +8,7 @@
   "redirects": [
     {
       "source": "/baixar",
-      "destination": "https://expo.dev/artifacts/eas/XUxuxNtaNtLWFz0EE10xg4XREqfdUM4xylFj6wNdnKE.apk",
+      "destination": "https://github.com/francooo/appeumetreino/releases/latest/download/eu-me-treino.apk",
       "permanent": false
     }
   ],
