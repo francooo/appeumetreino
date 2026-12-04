@@ -36,7 +36,10 @@ jobs:
       - name: SDK do Android
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          # a pasta muda com a versão (ex.: cmdline-tools/16.0): usa a mais nova que existir
+          SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          echo "sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
 
       - uses: expo/expo-github-action@v8
         with:
