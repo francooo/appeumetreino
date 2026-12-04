@@ -16,7 +16,7 @@ import {
   type WorkoutHistory,
 } from "../shared/schema";
 
-export type MealInput = Pick<Meal, "day" | "eatenAt" | "mealType" | "name" | "kcal" | "photo" | "items">;
+export type MealInput = Pick<Meal, "day" | "eatenAt" | "mealType" | "name" | "kcal" | "photo" | "items" | "nutrition">;
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;

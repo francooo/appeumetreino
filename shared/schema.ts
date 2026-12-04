@@ -88,6 +88,8 @@ export const meals = pgTable("meals", {
   kcal: integer("kcal").notNull(),
   photo: text("photo"),
   items: jsonb("items"),
+  // totais da tabela nutricional e as fontes usadas (TACO, rótulo, estimativa)
+  nutrition: jsonb("nutrition"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

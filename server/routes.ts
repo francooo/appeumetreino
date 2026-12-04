@@ -10,6 +10,8 @@ import {
   type User,
 } from "../shared/schema";
 import { identifyImage, isGroqConfigured } from "./groq";
+import { analyzeMealPhoto, validBarcode } from "./nutrition/analyze";
+import { productByBarcode, searchTaco } from "./nutrition/index";
 import type { MealInput } from "./storage";
 
 // Dados do usuario devolvidos ao app (nunca inclui senha nem googleId)
@@ -47,9 +49,27 @@ function parseMeal(body: any): { error: string } | { meal: MealInput } {
     if (photo.length > MAX_MEAL_PHOTO_LENGTH) return { error: "Foto muito grande" };
   }
   const items = Array.isArray(body?.items) ? body.items.slice(0, 20) : null;
+  const nutrition = parseNutrition(body?.nutrition);
+  if (nutrition === undefined) return { error: "Tabela nutricional invalida" };
   return {
-    meal: { day: body.day, eatenAt, mealType: body.mealType, name, kcal, photo, items },
+    meal: { day: body.day, eatenAt, mealType: body.mealType, name, kcal, photo, items, nutrition },
   };
+}
+
+// Totais da tabela nutricional: números de 0 a um limite razoável, ou null; undefined = inválido
+const NUTRIENT_LIMITS: Record<string, number> = { kcal: 5000, carbs: 1000, sugars: 1000, protein: 1000, fat: 1000, satFat: 1000, fiber: 500, sodiumMg: 50000 };
+function parseNutrition(v: any): { totals: Record<string, number | null>; sources: string[] } | null | undefined {
+  if (v === null || v === undefined) return null;
+  if (typeof v !== "object" || typeof v.totals !== "object" || !v.totals) return undefined;
+  const totals: Record<string, number | null> = {};
+  for (const [k, max] of Object.entries(NUTRIENT_LIMITS)) {
+    const x = v.totals[k];
+    if (x === null || x === undefined) { totals[k] = null; continue; }
+    if (typeof x !== "number" || !isFinite(x) || x < 0 || x > max) return undefined;
+    totals[k] = x;
+  }
+  const sources = Array.isArray(v.sources) ? v.sources.filter((s: unknown) => typeof s === "string").slice(0, 6) : [];
+  return { totals, sources };
 }
 
 const MAX_AVATAR_LENGTH = 400_000; // ~300 KB de imagem em base64
@@ -564,46 +584,35 @@ Regras:
         return res.status(503).json({ message: "GROQ_API_KEY nao configurada" });
       }
       const base64Data = image.replace(/^data:image\/\w+;base64,/, "");
-
-      const prompt = `Você é um nutricionista. Analise a foto da refeição e estime as calorias.
-
-Responda EXCLUSIVAMENTE em JSON válido, curto, com esta estrutura:
-{
-  "name": "nome curto da refeição em português (ex: 'Frango grelhado com arroz e salada')",
-  "meal_type": "breakfast" | "lunch" | "snack" | "dinner",
-  "kcal": número inteiro com o total estimado,
-  "items": [{ "name": "alimento", "kcal": número inteiro }],
-  "confidence": número de 0 a 100
-}
-
-Regras:
-- No máximo 6 itens; estime porções pelo tamanho aparente no prato
-- Se a foto não mostrar comida, responda com kcal 0, items vazio e confidence menor que 30
-- Retorne APENAS o JSON, sem markdown ou texto adicional`;
-
-      const responseText = await identifyImage(base64Data, prompt);
-      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
-        return res.status(500).json({ message: "Resposta da IA invalida" });
-      }
-      const parsed = JSON.parse(jsonMatch[0]);
-      const items = Array.isArray(parsed.items)
-        ? parsed.items
-            .filter((i: any) => i && typeof i.name === "string")
-            .slice(0, 6)
-            .map((i: any) => ({ name: i.name, kcal: Math.max(0, Math.round(Number(i.kcal) || 0)) }))
-        : [];
-      res.json({
-        name: typeof parsed.name === "string" ? parsed.name : "Refeição",
-        meal_type: MEAL_TYPES.includes(parsed.meal_type) ? parsed.meal_type : null,
-        kcal: Math.max(0, Math.round(Number(parsed.kcal) || 0)),
-        items,
-        confidence: Number(parsed.confidence) || 0,
-      });
+      // a IA identifica; calorias e nutrientes vêm da TACO, do rótulo ou, por último, de uma estimativa marcada
+      res.json(await analyzeMealPhoto(base64Data));
     } catch (error) {
+      // plano gratuito da Groq: limite de tokens por minuto
+      if (String(error).includes("Groq API 429")) {
+        return res.status(429).json({ message: "Muitas análises seguidas. Tente de novo em um minuto." });
+      }
       console.error("Meal vision error:", error);
       res.status(500).json({ message: "Erro ao analisar refeicao", error: String(error) });
     }
+  });
+
+  app.get("/api/nutrition/barcode/:code", async (req: Request, res: Response) => {
+    try {
+      const code = String(req.params.code).replace(/\D/g, "");
+      if (!validBarcode(code)) return res.status(400).json({ message: "Codigo de barras invalido" });
+      const product = await productByBarcode(code);
+      if (!product) return res.status(404).json({ message: "Produto nao encontrado na Open Food Facts" });
+      res.json(product);
+    } catch (error) {
+      console.error("Barcode lookup error:", error);
+      res.status(502).json({ message: "Erro ao consultar o codigo de barras" });
+    }
+  });
+
+  app.get("/api/nutrition/search", (req: Request, res: Response) => {
+    const q = String(req.query.q || "").trim();
+    if (q.length < 2) return res.status(400).json({ message: "Digite pelo menos 2 letras" });
+    res.json(searchTaco(q));
   });
 
   const httpServer = createServer(app);

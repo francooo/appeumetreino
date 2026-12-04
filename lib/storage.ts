@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { MealNutrition, NutritionItem } from "@/shared/nutrition";
 
 const KEYS = {
   onboarded: "eu_me_treino_onboarded",
@@ -28,7 +29,9 @@ export interface Meal {
   name: string;
   kcal: number;
   photo: string | null;
-  items: { name: string; kcal: number }[] | null;
+  // registros antigos têm só name e kcal; os novos trazem gramas, nutrientes e a fonte
+  items: (NutritionItem | { name: string; kcal: number })[] | null;
+  nutrition?: MealNutrition | null;
 }
 
 export interface WeightEntry {

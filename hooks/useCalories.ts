@@ -4,6 +4,7 @@ import { apiRequest } from "@/lib/query-client";
 import { useApp } from "@/contexts/AppContext";
 import { addDays, todayKey } from "@/lib/dates";
 import type { Meal, MealType, WeightEntry } from "@/lib/storage";
+import type { MealNutrition } from "@/shared/nutrition";
 
 export interface MealDraft {
   day: string;
@@ -12,7 +13,8 @@ export interface MealDraft {
   name: string;
   kcal: number;
   photo: string | null;
-  items: { name: string; kcal: number }[] | null;
+  items: Meal["items"];
+  nutrition: MealNutrition | null;
 }
 
 // Refeicoes do dia escolhido e pesos dos ultimos 7 dias, direto do servidor (Neon)

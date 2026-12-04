@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -9,7 +9,7 @@ import {
   Alert,
   ActivityIndicator,
 } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
@@ -25,7 +25,11 @@ import { useMealActions, type MealDraft } from "@/hooks/useCalories";
 import { getSelectedMeal } from "@/lib/mealSelection";
 import { MEAL_TYPES, MEAL_TYPE_LABEL, mealTypeForHour } from "@/lib/meals";
 import { formatDayLong, formatTime, keyToDate, todayKey } from "@/lib/dates";
-import type { MealType } from "@/lib/storage";
+import type { Meal, MealType } from "@/lib/storage";
+import NutritionTable from "@/components/NutritionTable";
+import FoodPicker, { type TacoFood } from "@/components/FoodPicker";
+import { takeScannedProduct } from "@/lib/scanResult";
+import { scale, summarize, withGrams, type NutritionItem } from "@/shared/nutrition";
 
 type Mode = "photo" | "manual" | "edit";
 
@@ -33,8 +37,29 @@ interface Estimate {
   name: string;
   meal_type: MealType | null;
   kcal: number;
-  items: { name: string; kcal: number }[];
+  items: NutritionItem[];
   confidence: number;
+}
+
+// Registros antigos guardavam só nome e kcal: viram itens sem tabela, marcados como estimativa
+function toItems(items: Meal["items"]): NutritionItem[] {
+  return (items || []).map((it: any) =>
+    it && it.nutrients
+      ? (it as NutritionItem)
+      : {
+          name: String(it?.name || "Alimento"),
+          kcal: Number(it?.kcal) || 0,
+          grams: null,
+          per100g: null,
+          nutrients: { kcal: Number(it?.kcal) || 0, carbs: null, sugars: null, protein: null, fat: null, satFat: null, fiber: null, sodiumMg: null },
+          source: "estimativa_ia",
+        },
+  );
+}
+
+function tacoToItem(food: TacoFood, grams: number): NutritionItem {
+  const nutrients = scale(food.per100g, grams);
+  return { name: food.name, kcal: nutrients.kcal, grams, per100g: food.per100g, nutrients, source: "taco", tacoId: food.id };
 }
 
 const TIME_RE = /^([01]?\d|2[0-3]):([0-5]\d)$/;
@@ -53,11 +78,46 @@ export default function MealEntryScreen() {
   const [kcalText, setKcalText] = useState(editing ? String(editing.kcal) : "");
   const [timeText, setTimeText] = useState(editing ? formatTime(editing.eatenAt) : formatTime(now.toISOString()));
   const [photo, setPhoto] = useState<string | null>(editing?.photo || null);
-  const [items, setItems] = useState<{ name: string; kcal: number }[] | null>(editing?.items || null);
+  const [items, setItems] = useState<NutritionItem[]>(toItems(editing?.items || null));
+  // kcal digitada à mão vale sobre a soma dos itens (e fica marcada como ajuste manual)
+  const [kcalManual, setKcalManual] = useState(
+    !!editing && editing.items?.length ? editing.kcal !== summarize(toItems(editing.items)).totals.kcal : false,
+  );
+  const [picker, setPicker] = useState<{ mode: "add" | "replace"; index: number; query: string } | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [lowConfidence, setLowConfidence] = useState(false);
   const [saving, setSaving] = useState(false);
   const autoOpened = useRef(false);
+
+  const updateItems = (next: NutritionItem[]) => {
+    setItems(next);
+    if (!kcalManual) setKcalText(next.length ? String(summarize(next).totals.kcal) : "");
+  };
+
+  // produto lido no leitor de código de barras (volta de app/barcode-scan.tsx)
+  useFocusEffect(
+    useCallback(() => {
+      const product = takeScannedProduct();
+      if (!product) return;
+      const grams = product.servingGrams || 100;
+      const nutrients = scale(product.per100g, grams);
+      const item: NutritionItem = {
+        name: [product.name, product.brand].filter(Boolean).join(" · "),
+        kcal: nutrients.kcal,
+        grams,
+        per100g: product.per100g,
+        nutrients,
+        source: "rotulo_off",
+        barcode: product.barcode,
+      };
+      setName((n) => n || product.name);
+      setItems((prev) => {
+        const next = [...prev, item];
+        if (!kcalManual) setKcalText(String(summarize(next).totals.kcal));
+        return next;
+      });
+    }, [kcalManual]),
+  );
 
   const analyzePhoto = async (uri: string) => {
     setIsAnalyzing(true);
@@ -76,16 +136,22 @@ export default function MealEntryScreen() {
       });
       const estimate: Estimate = await res.json();
       setName(estimate.name);
+      setKcalManual(false);
+      setItems(estimate.items || []);
       setKcalText(String(estimate.kcal));
-      setItems(estimate.items.length ? estimate.items : null);
       if (estimate.meal_type) setMealType(estimate.meal_type);
       setLowConfidence(estimate.confidence < 50);
       if (Platform.OS !== "web") {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error("Meal photo error:", e);
-      Alert.alert("Erro", "Não foi possível estimar as calorias. Preencha os dados manualmente.");
+      Alert.alert(
+        "Erro",
+        String(e?.message || "").startsWith("429")
+          ? "Muitas análises seguidas. Tente de novo em um minuto."
+          : "Não foi possível analisar a foto. Preencha os dados manualmente.",
+      );
     } finally {
       setIsAnalyzing(false);
     }
@@ -142,6 +208,10 @@ export default function MealEntryScreen() {
     const eatenAt = keyToDate(day);
     eatenAt.setHours(Number(time[1]), Number(time[2]), 0, 0);
 
+    let nutrition = items.length ? summarize(items) : null;
+    if (nutrition && kcal !== nutrition.totals.kcal) {
+      nutrition = { totals: { ...nutrition.totals, kcal }, sources: [...new Set([...nutrition.sources, "manual" as const])] };
+    }
     const draft: MealDraft = {
       day,
       eatenAt: eatenAt.toISOString(),
@@ -149,7 +219,8 @@ export default function MealEntryScreen() {
       name: name.trim(),
       kcal,
       photo,
-      items,
+      items: items.length ? items : null,
+      nutrition,
     };
     setSaving(true);
     try {
@@ -286,7 +357,10 @@ export default function MealEntryScreen() {
             label="Calorias (kcal)"
             placeholder="Ex.: 620"
             value={kcalText}
-            onChangeText={setKcalText}
+            onChangeText={(t) => {
+              setKcalText(t);
+              setKcalManual(true);
+            }}
             keyboardType="number-pad"
             maxLength={4}
           />
@@ -301,16 +375,46 @@ export default function MealEntryScreen() {
           />
         </View>
 
-        {items && items.length > 0 && (
-          <View style={styles.items}>
-            <Text style={styles.sectionLabel}>Itens estimados</Text>
-            {items.map((item, i) => (
-              <View key={`${item.name}-${i}`} style={[styles.itemRow, i > 0 && styles.itemBorder]}>
-                <Text style={styles.itemName}>{item.name}</Text>
-                <Text style={styles.itemKcal}>{item.kcal} kcal</Text>
-              </View>
-            ))}
-          </View>
+        {kcalManual && items.length > 0 && (
+          <Pressable
+            onPress={() => {
+              setKcalManual(false);
+              setKcalText(String(summarize(items).totals.kcal));
+            }}
+            style={styles.resetKcal}
+            accessibilityRole="button"
+          >
+            <Text style={styles.resetKcalText}>Usar a soma da tabela ({summarize(items).totals.kcal} kcal)</Text>
+          </Pressable>
+        )}
+
+        <View style={styles.addRow}>
+          <SecondaryButton
+            label="Escanear código de barras"
+            icon="scan"
+            iconColor={Colors.secondary}
+            onPress={() => router.push("/barcode-scan")}
+            disabled={isAnalyzing}
+          />
+          <Pressable
+            onPress={() => setPicker({ mode: "add", index: -1, query: "" })}
+            style={styles.addFood}
+            accessibilityRole="button"
+          >
+            <Icon name="plus" size={18} color={Colors.secondary} />
+            <Text style={styles.addFoodText}>Adicionar alimento da tabela TACO</Text>
+          </Pressable>
+        </View>
+
+        {items.length > 0 && (
+          <NutritionTable
+            totals={summarize(items).totals}
+            items={items}
+            editable
+            onChangeGrams={(i, g) => updateItems(items.map((it, k) => (k === i ? withGrams(it, g) : it)))}
+            onReplace={(i) => setPicker({ mode: "replace", index: i, query: items[i].name })}
+            onRemove={(i) => updateItems(items.filter((_, k) => k !== i))}
+          />
         )}
 
         {editing && (
@@ -319,6 +423,22 @@ export default function MealEntryScreen() {
           </Pressable>
         )}
       </KeyboardAwareScrollViewCompat>
+
+      <FoodPicker
+        visible={!!picker}
+        title={picker?.mode === "replace" ? "Trocar alimento" : "Adicionar alimento"}
+        initialQuery={picker?.query || ""}
+        onClose={() => setPicker(null)}
+        onPick={(food) => {
+          if (picker?.mode === "replace") {
+            const old = items[picker.index];
+            updateItems(items.map((it, k) => (k === picker.index ? tacoToItem(food, old?.grams || 100) : it)));
+          } else {
+            updateItems([...items, tacoToItem(food, 100)]);
+          }
+          setPicker(null);
+        }}
+      />
 
       <View style={[styles.footer, { paddingBottom: Platform.OS === "web" ? 34 : insets.bottom + 16 }]}>
         <PrimaryButton
@@ -446,36 +566,31 @@ const styles = StyleSheet.create({
     gap: 12,
     marginTop: 16,
   },
-  items: {
-    marginTop: 4,
-    padding: 16,
-    paddingTop: 0,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.card,
-    marginVertical: 16,
+  resetKcal: {
+    marginTop: 8,
+    minHeight: 36,
+    justifyContent: "center",
   },
-  itemRow: {
+  resetKcalText: {
+    fontFamily: "Rubik_500Medium",
+    fontSize: 14,
+    color: Colors.secondary,
+  },
+  addRow: {
+    marginTop: 16,
+    gap: 8,
+  },
+  addFood: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: 10,
-    gap: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    minHeight: 44,
   },
-  itemBorder: {
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-  },
-  itemName: {
-    flex: 1,
-    fontFamily: "Rubik_400Regular",
-    fontSize: 15,
-    color: Colors.text,
-  },
-  itemKcal: {
+  addFoodText: {
     fontFamily: "Rubik_600SemiBold",
     fontSize: 15,
-    color: Colors.textSecondary,
+    color: Colors.secondary,
   },
   delete: {
     alignItems: "center",
