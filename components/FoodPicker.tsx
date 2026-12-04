@@ -5,12 +5,15 @@ import Colors from "@/constants/colors";
 import TextField from "@/components/ui/TextField";
 import { apiRequest } from "@/lib/query-client";
 import type { Nutrients } from "@/shared/nutrition";
+import { SourceBadge } from "@/components/NutritionTable";
 
-export interface TacoFood {
+/** Alimento de uma tabela oficial: TACO (português) ou USDA (nome em inglês). */
+export interface PickedFood {
   id: number;
   name: string;
   group: string;
   per100g: Nutrients;
+  source: "taco" | "usda";
 }
 
 interface Props {
@@ -18,14 +21,14 @@ interface Props {
   title: string;
   initialQuery?: string;
   onClose: () => void;
-  onPick: (food: TacoFood) => void;
+  onPick: (food: PickedFood) => void;
 }
 
-// Busca na Tabela TACO para trocar ou adicionar um alimento
+// Busca nas tabelas oficiais (TACO e, para o que faltar, USDA) para trocar ou adicionar um alimento
 export default function FoodPicker({ visible, title, initialQuery = "", onClose, onPick }: Props) {
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState(initialQuery);
-  const [results, setResults] = useState<TacoFood[]>([]);
+  const [results, setResults] = useState<PickedFood[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -42,7 +45,7 @@ export default function FoodPicker({ visible, title, initialQuery = "", onClose,
       setLoading(true);
       try {
         const res = await apiRequest("GET", `/api/nutrition/search?q=${encodeURIComponent(query.trim())}`);
-        const data: TacoFood[] = await res.json();
+        const data: PickedFood[] = await res.json();
         if (alive) setResults(data);
       } catch {
         if (alive) setResults([]);
@@ -66,11 +69,13 @@ export default function FoodPicker({ visible, title, initialQuery = "", onClose,
           </Pressable>
         </View>
         <TextField icon="plate" label="Alimento" placeholder="Ex.: feijão preto cozido" value={query} onChangeText={setQuery} autoFocus />
-        <Text style={styles.hint}>Valores por 100 g, da Tabela TACO (Unicamp).</Text>
+        <Text style={styles.hint}>
+          Valores por 100 g. Tabela TACO (Unicamp) primeiro; o que ela não tem vem da tabela USDA (EUA), com o nome em inglês.
+        </Text>
         {loading ? <ActivityIndicator color={Colors.secondary} style={{ marginTop: 24 }} /> : null}
         <FlatList
           data={results}
-          keyExtractor={(f) => String(f.id)}
+          keyExtractor={(f) => `${f.source}-${f.id}`}
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
             !loading && query.trim().length >= 2 ? <Text style={styles.empty}>Nenhum alimento encontrado.</Text> : null
@@ -82,7 +87,10 @@ export default function FoodPicker({ visible, title, initialQuery = "", onClose,
               accessibilityRole="button"
             >
               <Text style={styles.rowName}>{item.name}</Text>
-              <Text style={styles.rowKcal}>{item.per100g.kcal} kcal/100 g</Text>
+              <View style={styles.rowMeta}>
+                <Text style={styles.rowKcal}>{item.per100g.kcal} kcal/100 g</Text>
+                <SourceBadge source={item.source || "taco"} />
+              </View>
             </Pressable>
           )}
         />
@@ -105,5 +113,6 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   rowName: { fontFamily: "Rubik_500Medium", fontSize: 16, color: Colors.text },
+  rowMeta: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   rowKcal: { fontFamily: "Rubik_400Regular", fontSize: 14, color: Colors.textSecondary },
 });

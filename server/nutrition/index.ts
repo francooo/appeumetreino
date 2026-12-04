@@ -1,4 +1,5 @@
 import taco from "./taco.json";
+import usda from "./usda.json";
 
 import { scale, sumNutrients, type Nutrients, type NutritionItem, type NutritionSource } from "../../shared/nutrition";
 
@@ -42,6 +43,7 @@ const SYNONYMS: [RegExp, string][] = [
   [/\bcarne moida\b/, "carne bovina acem moido cozido"],
   [/\bbife\b/, "carne bovina contra file grelhado"],
   [/\bsalada\b(?! de)/, "alface crespa crua"],
+  [/\b(mussarela|muzzarela|mucarela|mozzarella)\b/, "mozarela"],
 ];
 
 const tokens = (s: string) => norm(s).split(" ").filter((t) => t && !STOP.has(t));
@@ -101,10 +103,213 @@ export function searchTaco(query: string, limit = 12): TacoFood[] {
     .map((x) => rowToFood(x.e.row));
 }
 
+// ---------- USDA (SR Legacy) ----------
+// Complementa a TACO com o que ela não tem (macarrão cozido, queijos, tomate seco...). Nomes em inglês.
+
+type UsdaRow = [number, string, string, number, number | null, number | null, number | null, number | null, number | null, number | null, number | null];
+const USDA_ROWS = (usda as unknown as { alimentos: UsdaRow[] }).alimentos;
+
+export interface UsdaFood { id: number; name: string; group: string; per100g: Nutrients }
+
+function usdaToFood(r: UsdaRow): UsdaFood {
+  return {
+    id: r[0],
+    name: r[1],
+    group: r[2],
+    per100g: { kcal: r[3], carbs: r[4], sugars: r[5], protein: r[6], fat: r[7], satFat: r[8], fiber: r[9], sodiumMg: r[10] },
+  };
+}
+
+const EN_STOP = new Set(["with", "and", "or", "of", "the", "in", "without", "added", "a", "an", "for", "from", "to", "all", "type", "regular", "commercial"]);
+
+// cozimento úmido conta como "cooked"; os outros preparos não se trocam entre si
+const EN_PREP: Record<string, string> = {
+  raw: "raw", cooked: "cooked", boiled: "cooked", steamed: "cooked", stewed: "cooked", simmered: "cooked", braised: "cooked",
+  poached: "cooked", microwaved: "cooked", grilled: "grilled", broiled: "grilled", fried: "fried", roasted: "roasted",
+  baked: "roasted", scrambled: "fried", toasted: "toasted", dried: "dried",
+};
+// variantes que mudam muito as calorias: só valem quando o nome pede
+const EN_PROCESSED = new Set(
+  ["canned", "sauce", "juice", "powder", "dehydrated", "mix", "flavored", "sweetened", "babyfood", "frozen", "concentrate",
+   "imitation", "substitute", "low", "reduced", "nonfat", "lowfat", "skim", "light", "lite", "part", "free", "bar", "coated"],
+);
+// detalhes que não mudam o alimento ("with added vitamin D", "3.25% milkfat", "enriched")
+const EN_NEUTRAL = new Set(["vitamin", "d", "a", "c", "fortified", "unfortified", "enriched", "unenriched", "salt", "milkfat", "fluid", "drained", "solid", "prepared", "plain", "unprepared", "fresh", "ready", "eat", "style", "made", "home", "includes", "usda", "commodity"]);
+
+const enStem = (t: string) => (t.length > 3 ? t.replace(/ies$/, "y").replace(/oes$/, "o").replace(/([^s])s$/, "$1") : t);
+const enTokens = (s: string) =>
+  s.toLowerCase().replace(/[^a-z -]+/g, " ").replace(/-/g, " ").split(/\s+/).filter((t) => t.length > 1 && !EN_STOP.has(t)).map(enStem);
+
+// Na USDA o alimento vem antes da 1ª vírgula ("Milk, whole", "Tofu, raw"); o resto são variantes.
+// Algumas descrições começam pela categoria ("Fish, tuna", "Crustaceans, shrimp"): aí o alimento é o 2º trecho.
+const CATEGORY_HEADS = new Set(["fish", "crustacean", "mollusk", "cereal", "beverage", "alcoholic beverage", "candy", "snack", "spice", "game meat", "nut", "seed"]);
+const USDA_INDEX = USDA_ROWS.map((r) => {
+  const segs = r[1].split(",").map(enTokens).filter((t) => t.length);
+  if (segs.length > 1 && CATEGORY_HEADS.has(segs[0].join(" "))) segs.shift();
+  // marcas e redes (PIZZA HUT, McDONALD'S) e pratos de restaurante: só quando nada genérico servir
+  const branded = /\b[A-Z]{3,}\b/.test(r[1]) || /^(Fast foods|Restaurant)/.test(r[1]);
+  return { row: r, toks: segs.flat(), head: segs[0] || [], segs, branded };
+});
+
+type UsdaEntry = (typeof USDA_INDEX)[number];
+
+function enScore(qt: string[], e: UsdaEntry) {
+  const et = e.toks;
+  const qPrep = qt.map((t) => EN_PREP[t]).filter(Boolean);
+  const ePrep = et.map((t) => EN_PREP[t]).filter(Boolean);
+  if (qPrep.length && ePrep.length && !qPrep.some((t) => ePrep.includes(t))) return -1;
+  const hit = qt.filter((t) => et.includes(t)).length;
+  if (qt.length - hit > 1 || hit / qt.length < 0.6) return -1;
+  let sc = hit / qt.length;
+  // o alimento principal tem que estar no começo da descrição
+  sc += e.head.includes(qt[0]) ? 0.2 : -0.3;
+  // palavra a mais no nome do alimento muda o alimento ("Tofu yogurt" não é tofu)
+  sc -= e.head.filter((t) => !qt.includes(t)).length * 0.25;
+  // variantes: quanto mais cedo aparecem as palavras pedidas, melhor ("Milk, whole" > "Milk, buttermilk, fluid, whole")
+  const rest = e.segs.slice(1);
+  qt.slice(1).forEach((t) => {
+    const i = rest.findIndex((s) => s.includes(t));
+    if (i >= 0) sc -= i * 0.04;
+  });
+  const extras = et.filter((t) => !qt.includes(t) && !EN_NEUTRAL.has(t) && !EN_PREP[t]);
+  sc -= extras.length * 0.02;
+  sc -= extras.filter((t) => EN_PROCESSED.has(t)).length * 0.4;
+  // pediu um preparo e a descrição não diz: pode ser o cru
+  if (qPrep.length && !ePrep.length) sc -= 0.3;
+  // não pediu preparo: prefere o cru / sem preparo ("Tofu, raw" antes de "Tofu, fried")
+  if (!qPrep.length && ePrep.some((p) => p !== "raw")) sc -= 0.15;
+  if (e.branded) sc -= 0.25;
+  return sc;
+}
+
+/** Melhor alimento da USDA para um nome em inglês, ou null. */
+export function matchUsda(nameEn: string): UsdaFood | null {
+  const qt = enTokens(nameEn);
+  if (!qt.length) return null;
+  let best: { score: number; row: UsdaRow } | null = null;
+  for (const e of USDA_INDEX) {
+    if (!e.toks.includes(qt[0])) continue;
+    const sc = enScore(qt, e);
+    if (!best || sc > best.score) best = { score: sc, row: e.row };
+  }
+  return best && best.score >= 0.6 ? usdaToFood(best.row) : null;
+}
+
+// ---------- glossário pt -> en ----------
+// Reserva quando a IA não manda o nome em inglês, e busca do app (o usuário digita em português).
+const PHRASES: [RegExp, string][] = [
+  [/\btomate seco\b/, "tomatoes sun dried"],
+  [/\bpeito de frango\b/, "chicken breast"],
+  [/\bcarne moida\b/, "beef ground"],
+  [/\bbatata doce\b/, "sweet potato"],
+  [/\bcouve flor\b/, "cauliflower"],
+  [/\bbatata inglesa\b/, "potatoes"],
+  [/\bpasta de amendoim\b/, "peanut butter"],
+  [/\bcreme de leite\b/, "cream"],
+  [/\bleite condensado\b/, "milk condensed sweetened"],
+  [/\bqueijo minas\b/, "cheese queso fresco"],
+  [/\bqueijo branco\b/, "cheese queso fresco"],
+  [/\bqueijo coalho\b/, "cheese queso blanco"],
+  [/\bfrutas vermelhas\b/, "berries"],
+  [/\bfeijao preto\b/, "beans black"],
+  [/\bfeijao carioca\b/, "beans pinto"],
+  [/\bgrao de bico\b/, "chickpeas"],
+  [/\bazeite\b/, "oil olive"],
+  [/\bpao de forma\b/, "bread white"],
+  [/\bpao integral\b/, "bread whole wheat"],
+  [/\bcarne de porco\b/, "pork"],
+  [/\bcarne bovina\b/, "beef"],
+  [/\bclara de ovo\b/, "egg white"],
+  [/\bgema de ovo\b/, "egg yolk"],
+];
+const WORDS: Record<string, string> = {
+  macarrao: "pasta", espaguete: "spaghetti", massa: "pasta", lasanha: "lasagna", arroz: "rice", feijao: "beans", lentilha: "lentils",
+  ervilha: "peas", milho: "corn", aveia: "oats", granola: "granola", pao: "bread", torrada: "toast", biscoito: "cookies", bolacha: "crackers",
+  bolo: "cake", pizza: "pizza", hamburguer: "hamburger", batata: "potatoes", mandioca: "cassava", aipim: "cassava", inhame: "yam",
+  cenoura: "carrots", beterraba: "beets", abobrinha: "squash zucchini", abobora: "pumpkin", brocolis: "broccoli", couve: "kale",
+  repolho: "cabbage", alface: "lettuce", rucula: "arugula", espinafre: "spinach", tomate: "tomatoes",
+  cebola: "onions", alho: "garlic", pepino: "cucumber", pimentao: "peppers sweet", berinjela: "eggplant", cogumelo: "mushrooms",
+  champignon: "mushrooms", quiabo: "okra", chuchu: "chayote", vagem: "beans snap", palmito: "hearts of palm", azeitona: "olives",
+  abacate: "avocados", banana: "bananas", maca: "apples", laranja: "oranges", mamao: "papayas", manga: "mangos", abacaxi: "pineapple",
+  melancia: "watermelon", melao: "melons", morango: "strawberries", uva: "grapes", pera: "pears", kiwi: "kiwifruit", limao: "lemons",
+  goiaba: "guavas", maracuja: "passion fruit", coco: "coconut", acai: "acai", ameixa: "plums", passas: "raisins", tamara: "dates",
+  frango: "chicken", galinha: "chicken", peru: "turkey", carne: "beef", boi: "beef", porco: "pork", lombo: "pork loin", bacon: "bacon",
+  presunto: "ham", salsicha: "frankfurter", linguica: "sausage", salame: "salami", peixe: "fish", salmao: "salmon", atum: "tuna",
+  sardinha: "sardine", tilapia: "tilapia", bacalhau: "cod", camarao: "shrimp", ovo: "egg", ovos: "egg", leite: "milk", iogurte: "yogurt",
+  queijo: "cheese", requeijao: "cheese cream", manteiga: "butter", margarina: "margarine", mussarela: "mozzarella",
+  parmesao: "parmesan", ricota: "ricotta", cottage: "cottage", nata: "cream", chocolate: "chocolate", acucar: "sugar", mel: "honey",
+  sorvete: "ice cream", gelatina: "gelatin", pudim: "pudding", amendoim: "peanuts", castanha: "nuts", amendoa: "almonds", nozes: "walnuts",
+  chia: "chia", linhaca: "flaxseed", tofu: "tofu", soja: "soybeans", oleo: "oil", maionese: "mayonnaise", ketchup: "catsup",
+  mostarda: "mustard", cafe: "coffee", cha: "tea", suco: "juice", refrigerante: "carbonated beverage", cerveja: "beer", vinho: "wine",
+  agua: "water", sopa: "soup", molho: "sauce", farinha: "flour", tapioca: "tapioca", cuscuz: "couscous", quinoa: "quinoa", pipoca: "popcorn",
+  // preparo
+  cozido: "cooked", cozida: "cooked", cozidos: "cooked", cozidas: "cooked", cru: "raw", crua: "raw", crus: "raw", cruas: "raw",
+  grelhado: "grilled", grelhada: "grilled", frito: "fried", frita: "fried", fritos: "fried", fritas: "fried", assado: "roasted",
+  assada: "roasted", mexido: "scrambled", mexidos: "scrambled", refogado: "cooked", ensopado: "stewed", vapor: "steamed", seco: "dried",
+  seca: "dried", integral: "whole", desnatado: "nonfat", desnatada: "nonfat", magro: "lean", natural: "plain", branco: "white", branca: "white",
+  preto: "black", vermelho: "red", verde: "green", doce: "sweet", peito: "breast", coxa: "thigh", file: "fillet",
+};
+
+/** Traduz um nome em português para busca na USDA. null se alguma palavra importante não estiver no glossário. */
+export function toEnglish(name: string, strict = true): string | null {
+  let q = norm(name);
+  const out: string[] = [];
+  for (const [re, to] of PHRASES) {
+    if (re.test(q)) {
+      out.push(to);
+      q = q.replace(re, " ");
+    }
+  }
+  for (const w of tokens(q)) {
+    const en = WORDS[w];
+    if (en) out.push(en);
+    else if (strict) return null;
+  }
+  return out.length ? out.join(" ") : null;
+}
+
+export function searchUsda(query: string, limit = 12): UsdaFood[] {
+  const en = /[a-z]/i.test(query) ? toEnglish(query, false) || query : query;
+  const qt = enTokens(en);
+  if (!qt.length) return [];
+  return USDA_INDEX.map((e) => ({
+    e,
+    hit: qt.filter((t) => e.toks.some((x) => x.startsWith(t))).length,
+    sc: enScore(qt, e),
+  }))
+    .filter((x) => x.hit === qt.length)
+    .sort((a, b) => b.sc - a.sc || a.e.toks.length - b.e.toks.length)
+    .slice(0, limit)
+    .map((x) => usdaToFood(x.e.row));
+}
+
 // ---------- itens ----------
-export function tacoItem(food: TacoFood, grams: number, label?: string): NutritionItem {
-  const nutrients = scale(food.per100g, grams);
-  return { name: label || food.name, kcal: nutrients.kcal, grams, per100g: food.per100g, nutrients, source: "taco", tacoId: food.id };
+export function tacoItem(food: TacoFood, grams: number | null, label?: string): NutritionItem {
+  const nutrients = scale(food.per100g, grams || 0);
+  return {
+    name: label || food.name,
+    kcal: nutrients.kcal,
+    grams,
+    per100g: food.per100g,
+    nutrients,
+    source: "taco",
+    tacoId: food.id,
+    ...(grams ? {} : { needsGrams: true }),
+  };
+}
+
+export function usdaItem(food: UsdaFood, grams: number | null, label?: string): NutritionItem {
+  const nutrients = scale(food.per100g, grams || 0);
+  return {
+    name: label || food.name,
+    kcal: nutrients.kcal,
+    grams,
+    per100g: food.per100g,
+    nutrients,
+    source: "usda",
+    usdaId: food.id,
+    ...(grams ? {} : { needsGrams: true }),
+  };
 }
 
 // ---------- Open Food Facts ----------

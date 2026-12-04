@@ -27,9 +27,9 @@ import { MEAL_TYPES, MEAL_TYPE_LABEL, mealTypeForHour } from "@/lib/meals";
 import { formatDayLong, formatTime, keyToDate, todayKey } from "@/lib/dates";
 import type { Meal, MealType } from "@/lib/storage";
 import NutritionTable from "@/components/NutritionTable";
-import FoodPicker, { type TacoFood } from "@/components/FoodPicker";
+import FoodPicker, { type PickedFood } from "@/components/FoodPicker";
 import { takeScannedProduct } from "@/lib/scanResult";
-import { scale, summarize, withGrams, type NutritionItem } from "@/shared/nutrition";
+import { missingGrams, scale, summarize, withGrams, type NutritionItem } from "@/shared/nutrition";
 
 type Mode = "photo" | "manual" | "edit";
 
@@ -57,10 +57,22 @@ function toItems(items: Meal["items"]): NutritionItem[] {
   );
 }
 
-function tacoToItem(food: TacoFood, grams: number): NutritionItem {
+function foodToItem(food: PickedFood, grams: number): NutritionItem {
   const nutrients = scale(food.per100g, grams);
-  return { name: food.name, kcal: nutrients.kcal, grams, per100g: food.per100g, nutrients, source: "taco", tacoId: food.id };
+  const base = { name: food.name, kcal: nutrients.kcal, grams, per100g: food.per100g, nutrients };
+  return food.source === "usda" ? { ...base, source: "usda", usdaId: food.id } : { ...base, source: "taco", tacoId: food.id };
 }
+
+// A Groq gratuita tem cota por minuto: com 429 o servidor diz quantos segundos esperar
+const MAX_AUTO_RETRIES = 2;
+const MAX_WAIT_S = 30;
+const retryAfterOf = (e: any): number | null => {
+  const msg = String(e?.message || "");
+  if (!msg.startsWith("429")) return null;
+  const s = Number(msg.match(/"retryAfter":\s*(\d+)/)?.[1]);
+  return Number.isFinite(s) && s > 0 ? s : 20;
+};
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const TIME_RE = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
@@ -85,6 +97,7 @@ export default function MealEntryScreen() {
   );
   const [picker, setPicker] = useState<{ mode: "add" | "replace"; index: number; query: string } | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analyzingText, setAnalyzingText] = useState("Analisando a foto...");
   const [lowConfidence, setLowConfidence] = useState(false);
   const [saving, setSaving] = useState(false);
   const autoOpened = useRef(false);
@@ -131,10 +144,23 @@ export default function MealEntryScreen() {
       if (!thumb.base64 || !forAi.base64) throw new Error("Falha ao processar a imagem");
       setPhoto(`data:image/jpeg;base64,${thumb.base64}`);
 
-      const res = await apiRequest("POST", "/api/vision/meal", {
-        image: `data:image/jpeg;base64,${forAi.base64}`,
-      });
-      const estimate: Estimate = await res.json();
+      let res: Response | null = null;
+      for (let attempt = 0; ; attempt++) {
+        setAnalyzingText("Analisando a foto...");
+        try {
+          res = await apiRequest("POST", "/api/vision/meal", { image: `data:image/jpeg;base64,${forAi.base64}` });
+          break;
+        } catch (err) {
+          const wait = retryAfterOf(err);
+          if (wait === null || wait > MAX_WAIT_S || attempt >= MAX_AUTO_RETRIES) throw err;
+          // IA ocupada: espera o tempo pedido e tenta de novo sozinho, mostrando a contagem
+          for (let left = wait; left > 0; left--) {
+            setAnalyzingText(`A IA está ocupada. Tentando de novo em ${left}s...`);
+            await sleep(1000);
+          }
+        }
+      }
+      const estimate: Estimate = await res!.json();
       setName(estimate.name);
       setKcalManual(false);
       setItems(estimate.items || []);
@@ -149,7 +175,7 @@ export default function MealEntryScreen() {
       Alert.alert(
         "Erro",
         String(e?.message || "").startsWith("429")
-          ? "Muitas análises seguidas. Tente de novo em um minuto."
+          ? "A IA está ocupada com muitas análises. Tente de novo em um minuto ou preencha os dados manualmente."
           : "Não foi possível analisar a foto. Preencha os dados manualmente.",
       );
     } finally {
@@ -203,6 +229,11 @@ export default function MealEntryScreen() {
     const time = timeText.trim().match(TIME_RE);
     if (!time) {
       Alert.alert("Erro", "Informe o horário no formato HH:MM.");
+      return;
+    }
+    const pending = missingGrams(items);
+    if (pending.length) {
+      Alert.alert("Informe os gramas", `Falta a porção de: ${pending.map((i) => i.name).join(", ")}.`);
       return;
     }
     const eatenAt = keyToDate(day);
@@ -292,7 +323,7 @@ export default function MealEntryScreen() {
             {isAnalyzing && (
               <View style={styles.analyzing}>
                 <ActivityIndicator size="large" color={Colors.primary} />
-                <Text style={styles.analyzingText}>Estimando calorias...</Text>
+                <Text style={styles.analyzingText}>{analyzingText}</Text>
               </View>
             )}
           </View>
@@ -402,7 +433,7 @@ export default function MealEntryScreen() {
             accessibilityRole="button"
           >
             <Icon name="plus" size={18} color={Colors.secondary} />
-            <Text style={styles.addFoodText}>Adicionar alimento da tabela TACO</Text>
+            <Text style={styles.addFoodText}>Adicionar alimento das tabelas oficiais</Text>
           </Pressable>
         </View>
 
@@ -432,9 +463,9 @@ export default function MealEntryScreen() {
         onPick={(food) => {
           if (picker?.mode === "replace") {
             const old = items[picker.index];
-            updateItems(items.map((it, k) => (k === picker.index ? tacoToItem(food, old?.grams || 100) : it)));
+            updateItems(items.map((it, k) => (k === picker.index ? foodToItem(food, old?.grams || 100) : it)));
           } else {
-            updateItems([...items, tacoToItem(food, 100)]);
+            updateItems([...items, foodToItem(food, 100)]);
           }
           setPicker(null);
         }}
@@ -508,6 +539,8 @@ const styles = StyleSheet.create({
     fontFamily: "Rubik_600SemiBold",
     fontSize: 16,
     color: "#FFFFFF",
+    textAlign: "center",
+    paddingHorizontal: 24,
   },
   photoActions: {
     gap: 10,

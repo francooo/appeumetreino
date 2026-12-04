@@ -12,7 +12,7 @@ export interface Nutrients {
   sodiumMg: number | null;
 }
 
-export type NutritionSource = "taco" | "rotulo_off" | "rotulo_foto" | "estimativa_ia" | "manual";
+export type NutritionSource = "taco" | "usda" | "rotulo_off" | "rotulo_foto" | "estimativa_ia" | "manual";
 
 export interface NutritionItem {
   name: string;
@@ -22,7 +22,10 @@ export interface NutritionItem {
   nutrients: Nutrients;
   source: NutritionSource;
   tacoId?: number;
+  usdaId?: number;
   barcode?: string;
+  /** A foto não permitiu estimar a porção: o usuário precisa informar os gramas antes de salvar. */
+  needsGrams?: boolean;
 }
 
 export interface MealNutrition {
@@ -65,5 +68,10 @@ export function summarize(items: NutritionItem[]): MealNutrition {
 export function withGrams(item: NutritionItem, grams: number): NutritionItem {
   if (!item.per100g) return item;
   const nutrients = scale(item.per100g, grams);
-  return { ...item, grams, nutrients, kcal: nutrients.kcal };
+  return { ...item, grams, nutrients, kcal: nutrients.kcal, needsGrams: grams > 0 ? undefined : item.needsGrams };
+}
+
+/** Itens que ainda precisam dos gramas (têm valores por 100 g, mas nenhuma porção). */
+export function missingGrams(items: NutritionItem[]): NutritionItem[] {
+  return items.filter((i) => i.per100g && (i.needsGrams || !i.grams));
 }

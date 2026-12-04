@@ -3,6 +3,9 @@ import { summarize } from "../../shared/nutrition";
 import {
   matchTaco,
   tacoItem,
+  matchUsda,
+  usdaItem,
+  toEnglish,
   productByBarcode,
   packagedItem,
   scale,
@@ -13,6 +16,7 @@ import {
 } from "./index";
 
 const MEAL_TYPES = ["breakfast", "lunch", "snack", "dinner"];
+const MEAL_MAX_TOKENS = 600;
 
 // A IA só reconhece o que está na foto; calorias e nutrientes vêm da TACO ou do rótulo.
 const PROMPT = `Você analisa fotos de comida para um app de calorias. NÃO calcule calorias totais: só identifique.
@@ -23,12 +27,12 @@ Responda APENAS com JSON válido e curto:
   "nome": "nome curto em português",
   "refeicao": "breakfast" | "lunch" | "snack" | "dinner",
   "confianca": 0 a 100,
-  "itens": [{ "alimento": "nome com o preparo", "gramas": número, "est_100g": { "kcal": n, "carboidratos": n, "proteinas": n, "gorduras": n } }],
+  "itens": [{ "alimento": "nome com o preparo", "alimento_en": "nome em inglês no padrão USDA", "gramas": número ou null, "est_100g": { "kcal": n, "carboidratos": n, "proteinas": n, "gorduras": n } }],
   "embalado": { "produto": "", "marca": "", "codigo_barras": "só os dígitos se aparecerem na foto, senão null", "porcao_g": número ou null, "porcoes": número, "est_100g": { "kcal": n, "carboidratos": n, "proteinas": n, "gorduras": n }, "rotulo": null ou { "kcal": n, "carboidratos": n, "acucares": n, "proteinas": n, "gorduras": n, "saturadas": n, "fibras": n, "sodio_mg": n } }
 }
 
 Regras:
-- "prato": comida servida. Até 6 itens. Em "alimento" diga sempre o preparo (ex.: "arroz branco cozido", "peito de frango grelhado", "feijão carioca cozido", "alface crua"). "gramas" é a porção estimada pelo tamanho no prato. "est_100g" é sua estimativa por 100 g, usada só se o alimento não estiver na tabela oficial.
+- "prato": comida servida. Até 6 itens. Em "alimento" diga sempre o preparo (ex.: "arroz branco cozido", "peito de frango grelhado", "feijão carioca cozido", "alface crua"). "alimento_en" é o mesmo alimento em inglês, alimento principal primeiro, como na tabela USDA (ex.: "Pasta, cooked", "Cheese, mozzarella", "Tomatoes, sun-dried", "Beans, black, cooked"). "gramas" é a porção estimada pelo tamanho no prato; use null se a foto não permitir estimar (prato cortado, sem referência de tamanho), não chute. "est_100g" é sua estimativa por 100 g, usada só se o alimento não estiver na tabela oficial.
 - "embalado": produto industrializado (barra, bebida, iogurte, pacote). Preencha "embalado"; "itens" vazio. "rotulo" só se a tabela nutricional estiver legível na foto, com os valores POR PORÇÃO como impressos. "porcoes" é quantas porções a pessoa vai consumir (ex.: 1 lata, 1 barra). "est_100g" é sua estimativa por 100 g, usada só sem rótulo nem código.
 - "nada": a foto não mostra comida.
 - Sem markdown, sem texto fora do JSON.`;
@@ -56,9 +60,8 @@ function estimatedItem(name: string, grams: number | null, est: any): NutritionI
     fiber: null,
     sodiumMg: null,
   };
-  const g = grams ?? 100;
-  const nutrients = scale(per100g, g);
-  return { name, kcal: nutrients.kcal, grams: g, per100g, nutrients, source: "estimativa_ia" };
+  const nutrients = scale(per100g, grams || 0);
+  return { name, kcal: nutrients.kcal, grams, per100g, nutrients, source: "estimativa_ia", ...(grams ? {} : { needsGrams: true }) };
 }
 
 function labelItem(name: string, label: any, servingG: number | null, servings: number): NutritionItem {
@@ -97,7 +100,8 @@ export interface MealAnalysis {
 }
 
 export async function analyzeMealPhoto(base64Jpeg: string): Promise<MealAnalysis> {
-  const text = await identifyImage(base64Jpeg, PROMPT);
+  // o JSON de resposta é curto; pedir pouco deixa sobrar cota da Groq para a próxima foto
+  const text = await identifyImage(base64Jpeg, PROMPT, MEAL_MAX_TOKENS);
   const match = text.match(/\{[\s\S]*\}/);
   if (!match) throw new Error("Resposta da IA invalida");
   const ai = JSON.parse(match[0]);
@@ -109,9 +113,16 @@ export async function analyzeMealPhoto(base64Jpeg: string): Promise<MealAnalysis
     for (const it of (Array.isArray(ai.itens) ? ai.itens : []).slice(0, 6)) {
       const name = typeof it?.alimento === "string" ? it.alimento.trim() : "";
       if (!name) continue;
-      const grams = pos(it.gramas);
-      const food = matchTaco(name);
-      items.push(food && grams ? tacoItem(food, grams, name) : estimatedItem(name, grams, it.est_100g));
+      const grams = pos(it.gramas) || null;
+      // ordem: TACO -> USDA -> estimativa da IA (marcada)
+      const taco = matchTaco(name);
+      if (taco) {
+        items.push(tacoItem(taco, grams, name));
+        continue;
+      }
+      const en = typeof it.alimento_en === "string" && it.alimento_en.trim() ? it.alimento_en : toEnglish(name);
+      const usda = en ? matchUsda(en) : null;
+      items.push(usda ? usdaItem(usda, grams, name) : estimatedItem(name, grams, it.est_100g));
     }
   } else if (kind === "embalado") {
     const e = ai.embalado || {};

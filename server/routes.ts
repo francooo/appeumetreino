@@ -9,9 +9,9 @@ import {
   googleAuthSchema,
   type User,
 } from "../shared/schema";
-import { identifyImage, isGroqConfigured } from "./groq";
+import { GroqRateLimitError, identifyImage, isGroqConfigured } from "./groq";
 import { analyzeMealPhoto, validBarcode } from "./nutrition/analyze";
-import { productByBarcode, searchTaco } from "./nutrition/index";
+import { productByBarcode, searchTaco, searchUsda } from "./nutrition/index";
 import type { MealInput } from "./storage";
 
 // Dados do usuario devolvidos ao app (nunca inclui senha nem googleId)
@@ -566,6 +566,10 @@ Regras:
 
       res.json(response);
     } catch (error) {
+      if (error instanceof GroqRateLimitError) {
+        res.setHeader("Retry-After", String(error.retryAfter));
+        return res.status(429).json({ message: "Muitas análises seguidas. Tente de novo em instantes.", retryAfter: error.retryAfter });
+      }
       console.error("Vision identify error:", error);
       res.status(500).json({
         message: "Erro ao processar imagem",
@@ -588,8 +592,9 @@ Regras:
       res.json(await analyzeMealPhoto(base64Data));
     } catch (error) {
       // plano gratuito da Groq: limite de tokens por minuto
-      if (String(error).includes("Groq API 429")) {
-        return res.status(429).json({ message: "Muitas análises seguidas. Tente de novo em um minuto." });
+      if (error instanceof GroqRateLimitError) {
+        res.setHeader("Retry-After", String(error.retryAfter));
+        return res.status(429).json({ message: "Muitas análises seguidas. Tente de novo em instantes.", retryAfter: error.retryAfter });
       }
       console.error("Meal vision error:", error);
       res.status(500).json({ message: "Erro ao analisar refeicao", error: String(error) });
@@ -612,7 +617,10 @@ Regras:
   app.get("/api/nutrition/search", (req: Request, res: Response) => {
     const q = String(req.query.q || "").trim();
     if (q.length < 2) return res.status(400).json({ message: "Digite pelo menos 2 letras" });
-    res.json(searchTaco(q));
+    // TACO primeiro (nomes em português); a USDA completa com o que a TACO não tem
+    const taco = searchTaco(q, 8).map((f) => ({ ...f, source: "taco" as const }));
+    const usda = searchUsda(q, taco.length >= 8 ? 4 : 12 - taco.length).map((f) => ({ ...f, source: "usda" as const }));
+    res.json([...taco, ...usda]);
   });
 
   const httpServer = createServer(app);

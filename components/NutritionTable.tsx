@@ -18,6 +18,7 @@ const ROWS: { key: keyof Nutrients; label: string; unit: string; indent?: boolea
 
 export const SOURCE_LABEL: Record<NutritionSource, string> = {
   taco: "Tabela TACO",
+  usda: "Tabela USDA",
   rotulo_off: "Rótulo (Open Food Facts)",
   rotulo_foto: "Rótulo lido na foto",
   estimativa_ia: "Estimativa da IA",
@@ -25,7 +26,7 @@ export const SOURCE_LABEL: Record<NutritionSource, string> = {
 };
 
 // fontes oficiais em verde; estimativa e ajuste em âmbar, para o usuário saber o que conferir
-const isOfficial = (s: NutritionSource) => s === "taco" || s === "rotulo_off" || s === "rotulo_foto";
+const isOfficial = (s: NutritionSource) => s === "taco" || s === "usda" || s === "rotulo_off" || s === "rotulo_foto";
 
 const fmt = (v: number | null | undefined, unit: string) =>
   v === null || v === undefined ? "—" : `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${unit}`;
@@ -66,7 +67,10 @@ export default function NutritionTable({ totals, items, editable, onChangeGrams,
 
       <Text style={styles.itemsTitle}>Alimentos</Text>
       {items.map((item, i) => (
-        <View key={`${item.name}-${i}`} style={[styles.item, i > 0 && styles.itemBorder]}>
+        <View
+          key={`${item.name}-${i}`}
+          style={[styles.item, i > 0 && styles.itemBorder, editable && item.per100g && !item.grams && styles.itemNeedsGrams]}
+        >
           <View style={styles.itemHead}>
             <Text style={styles.itemName}>{item.name}</Text>
             <Text style={styles.itemKcal}>{item.kcal} kcal</Text>
@@ -76,7 +80,9 @@ export default function NutritionTable({ totals, items, editable, onChangeGrams,
             {editable && item.per100g ? (
               <View style={styles.gramsBox}>
                 <TextInput
-                  style={styles.gramsInput}
+                  style={[styles.gramsInput, !item.grams && styles.gramsInputEmpty]}
+                  placeholder="0"
+                  placeholderTextColor={Colors.textMuted}
                   value={item.grams ? String(item.grams) : ""}
                   onChangeText={(t) => {
                     const g = Number(t.replace(",", ".").replace(/[^\d.]/g, ""));
@@ -92,6 +98,9 @@ export default function NutritionTable({ totals, items, editable, onChangeGrams,
               <Text style={styles.gramsText}>{item.grams} g</Text>
             ) : null}
           </View>
+          {editable && item.per100g && !item.grams ? (
+            <Text style={styles.needsGramsText}>Informe os gramas: a foto não permitiu estimar a porção.</Text>
+          ) : null}
           <Text style={styles.itemMacros}>
             C {fmt(item.nutrients.carbs, "g")} · P {fmt(item.nutrients.protein, "g")} · G {fmt(item.nutrients.fat, "g")}
           </Text>
@@ -168,6 +177,9 @@ const styles = StyleSheet.create({
     color: Colors.text,
     textAlign: "right",
   },
+  gramsInputEmpty: { borderColor: "#D98A00", backgroundColor: "#FFF8EC" },
+  itemNeedsGrams: { marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 12, backgroundColor: "#FFF8EC" },
+  needsGramsText: { fontFamily: "Rubik_500Medium", fontSize: 13, color: "#8A5300" },
   gramsUnit: { fontFamily: "Rubik_400Regular", fontSize: 14, color: Colors.textSecondary },
   gramsText: { fontFamily: "Rubik_400Regular", fontSize: 14, color: Colors.textSecondary },
   itemActions: { flexDirection: "row", gap: 20 },
