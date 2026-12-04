@@ -1,0 +1,64 @@
+# Gera o APK do app num servidor do GitHub (eas build --local: não gasta a cota de builds da Expo)
+# e publica como Release. Link fixo para baixar a última versão:
+#   https://github.com/francooo/appeumetreino/releases/latest/download/eu-me-treino.apk
+# Rodar: aba Actions > "APK Android" > Run workflow. Precisa do secret EXPO_TOKEN (token da expo.dev),
+# usado só para baixar a chave de assinatura do app guardada na Expo.
+name: APK Android
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Dependências
+        run: npm ci
+
+      - name: Versão do app
+        id: version
+        run: echo "version=$(node -p "require('./app.json').expo.version")" >> "$GITHUB_OUTPUT"
+
+      - name: Build do APK (perfil preview)
+        run: eas build --local --platform android --profile preview --non-interactive --output eu-me-treino.apk
+        env:
+          EAS_SKIP_AUTO_FINGERPRINT: "1"
+
+      - name: Publicar a Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: Eu me treino ${{ steps.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          make_latest: "true"
+          files: eu-me-treino.apk
+          body: |
+            APK Android do Eu me treino ${{ steps.version.outputs.version }}.
+            Baixe no celular, toque no arquivo e permita a instalação quando o Android pedir.
