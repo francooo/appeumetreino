@@ -17,6 +17,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import Colors from "@/constants/colors";
 import Icon, { type IconName } from "@/components/Icon";
 import AppHeader from "@/components/AppHeader";
+import WeekCard from "@/components/WeekCard";
+import { useActivity } from "@/hooks/useActivity";
 import { useApp } from "@/contexts/AppContext";
 import { generateWorkout, getExerciseImage, swapExercise } from "@/lib/workout-generator";
 import type { Exercise } from "@/lib/storage";
@@ -66,6 +68,7 @@ function MetricCard({
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { user, level, equipment, workouts, history, saveUserWorkout, updateUserWorkout } = useApp();
+  const { progress: activity } = useActivity({ withCheckins: false });
   const [isGenerating, setIsGenerating] = useState(false);
   const [swappingIndex, setSwappingIndex] = useState<number | null>(null);
 
@@ -224,6 +227,9 @@ export default function HomeScreen() {
           label="Completos"
         />
       </View>
+
+      {/* Semana de check-ins */}
+      {activity ? <WeekCard progress={activity} /> : null}
 
       {/* Treino de hoje */}
       <View style={styles.hero}>

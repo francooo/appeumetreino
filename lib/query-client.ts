@@ -36,6 +36,16 @@ export function getApiUrl(): string {
   return `http://localhost:${API_PORT}`;
 }
 
+// Token de sessão do usuário logado (definido pelo AppContext no login e ao abrir o app)
+let authToken: string | null = null;
+export function setAuthToken(token: string | null | undefined) {
+  authToken = token || null;
+}
+const authHeader = (): Record<string, string> => (authToken ? { Authorization: `Bearer ${authToken}` } : {});
+
+/** Erro 401 das rotas que exigem login: o token venceu ou o app é de antes do token. */
+export const isAuthError = (e: unknown) => String((e as any)?.message || "").startsWith("401");
+
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
@@ -53,7 +63,7 @@ export async function apiRequest(
 
   const res = await fetch(url.toString(), {
     method,
-    headers: data ? { "Content-Type": "application/json" } : {},
+    headers: { ...(data ? { "Content-Type": "application/json" } : {}), ...authHeader() },
     body: data ? JSON.stringify(data) : undefined,
     credentials: "include",
   });
@@ -72,6 +82,7 @@ export const getQueryFn: <T>(options: {
     const url = new URL(queryKey.join("/") as string, baseUrl);
 
     const res = await fetch(url.toString(), {
+      headers: authHeader(),
       credentials: "include",
     });
 

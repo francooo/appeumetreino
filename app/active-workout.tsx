@@ -136,8 +136,23 @@ export default function ActiveWorkoutScreen() {
       duration: parseInt(workout.duration) || 30,
     };
     await addWorkoutHistory(entry);
-    Alert.alert("Parabens!", "Treino concluido com sucesso!", [
-      { text: "OK", onPress: () => router.back() },
+    // Convida para o check-in já preenchido (Treino do app, duração e o histórico deste treino)
+    Alert.alert("Parabéns!", "Treino concluído. Quer fazer o check-in de hoje e ganhar XP?", [
+      { text: "Agora não", style: "cancel", onPress: () => router.back() },
+      {
+        text: "Fazer check-in",
+        onPress: () =>
+          router.replace({
+            pathname: "/checkin-entry",
+            params: {
+              mode: "new",
+              source: "treino_app",
+              activity: "treino_app",
+              minutes: String(entry.duration),
+              workoutHistoryId: entry.id,
+            },
+          }),
+      },
     ]);
   }, [workout, addWorkoutHistory]);
 

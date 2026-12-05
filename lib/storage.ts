@@ -17,6 +17,12 @@ export interface UserData {
   level?: string | null;
   avatar?: string | null;
   calorieGoal?: number | null;
+  // check-in
+  weeklyGoal?: number | null;
+  rankingOptIn?: boolean | null;
+  rankingName?: string | null;
+  // token de sessão (login, cadastro e Google): vai no cabeçalho Authorization
+  token?: string | null;
 }
 
 export type MealType = "breakfast" | "lunch" | "snack" | "dinner";

@@ -18,6 +18,8 @@ import Icon, { type IconName } from "@/components/Icon";
 import { useApp } from "@/contexts/AppContext";
 import { useAvatarPicker } from "@/hooks/useAvatarPicker";
 import ProgressRing from "@/components/ui/ProgressRing";
+import Constants from "expo-constants";
+import { useActivity } from "@/hooks/useActivity";
 
 const LEVEL_LABEL: Record<string, string> = {
   beginner: "Nível iniciante",
@@ -43,6 +45,7 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { user, level, equipment, workouts, history, logout } = useApp();
   const { handleAvatarPress, isSavingAvatar } = useAvatarPicker();
+  const { progress } = useActivity({ withCheckins: false });
 
   const total = Math.max(workouts.length, history.length);
   const completedRatio = total > 0 ? Math.min(history.length / total, 1) : 0;
@@ -143,6 +146,15 @@ export default function ProfileScreen() {
 
       <Text style={styles.sectionTitle}>Sua conta</Text>
       <View>
+        <MenuRow
+          icon="medal"
+          label={
+            progress
+              ? `Nível ${progress.level.level} · ${progress.totals.badges} ${progress.totals.badges === 1 ? "medalha" : "medalhas"}`
+              : "Medalhas e nível"
+          }
+          onPress={() => router.push("/medals")}
+        />
         <MenuRow icon="user" label="Dados pessoais" onPress={() => router.push("/edit-profile")} />
         <MenuRow
           icon="activity"
@@ -161,7 +173,7 @@ export default function ProfileScreen() {
           onPress={() =>
             Alert.alert(
               "Eu me treino",
-              "Versão 1.1.0\nSeu treino personalizado com o que você tem em casa.",
+              `Versão ${Constants.expoConfig?.version ?? ""}\nSeu treino personalizado com o que você tem em casa.`,
             )
           }
         />

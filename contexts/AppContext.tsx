@@ -9,7 +9,7 @@ import React, {
 } from "react";
 import { GoogleSignin } from "@react-native-google-signin/google-signin";
 import * as storage from "@/lib/storage";
-import { apiRequest } from "@/lib/query-client";
+import { apiRequest, setAuthToken } from "@/lib/query-client";
 import type {
   UserData,
   Level,
@@ -37,6 +37,7 @@ interface AppContextValue {
   updateAvatar: (avatar: string | null) => Promise<void>;
   updateProfile: (name: string) => Promise<void>;
   updateCalorieGoal: (goal: number) => Promise<void>;
+  updateCheckinSettings: (data: { weeklyGoal?: number; rankingOptIn?: boolean; rankingName?: string | null }) => Promise<void>;
   setUserLevel: (level: Level) => Promise<void>;
   addUserEquipment: (item: Equipment) => Promise<void>;
   removeUserEquipment: (id: string) => Promise<void>;
@@ -73,6 +74,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         storage.getLevel(),
       ]);
       setIsOnboardedState(onboarded);
+      setAuthToken(userData?.token);
       setUser(userData);
       setLevel(userLevel);
 
@@ -115,6 +117,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [loadData]);
 
   const hydrateUserData = useCallback(async (userData: UserData) => {
+    setAuthToken(userData.token);
     await storage.setUser(userData);
     if (userData.level) {
       await storage.setLevel(userData.level as Level);
@@ -171,6 +174,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // Desconecta do Google para o seletor de contas aparecer no proximo login
     await GoogleSignin.signOut().catch(() => {});
     await storage.clearUserData();
+    setAuthToken(null);
     setUser(null);
     setLevel(null);
     setEquipmentState([]);
@@ -201,6 +205,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await storage.setUser(updated);
     setUser(updated);
   }, [user]);
+
+  // Meta semanal e ranking do check-in (rota com token)
+  const updateCheckinSettings = useCallback(
+    async (data: { weeklyGoal?: number; rankingOptIn?: boolean; rankingName?: string | null }) => {
+      if (!user?.id) return;
+      const res = await apiRequest("PUT", `/api/user/${user.id}/settings`, data);
+      const saved = await res.json();
+      const updated = { ...user, ...saved };
+      await storage.setUser(updated);
+      setUser(updated);
+    },
+    [user],
+  );
 
   const setUserLevel = useCallback(async (l: Level) => {
     await storage.setLevel(l);
@@ -334,6 +351,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateAvatar,
       updateProfile,
       updateCalorieGoal,
+      updateCheckinSettings,
       setUserLevel,
       addUserEquipment,
       removeUserEquipment,
@@ -360,6 +378,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateAvatar,
       updateProfile,
       updateCalorieGoal,
+      updateCheckinSettings,
       setUserLevel,
       addUserEquipment,
       removeUserEquipment,

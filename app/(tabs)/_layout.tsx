@@ -22,6 +22,10 @@ function NativeTabLayout() {
         <NativeIcon sf={{ default: "flame", selected: "flame.fill" }} />
         <Label>Calorias</Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="activity">
+        <NativeIcon sf={{ default: "trophy", selected: "trophy.fill" }} />
+        <Label>Atividade</Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
         <NativeIcon sf={{ default: "person", selected: "person.fill" }} />
         <Label>Perfil</Label>
@@ -72,6 +76,7 @@ function ClassicTabLayout() {
       <Tabs.Screen name="index" options={tabOptions("Início", "home")} />
       <Tabs.Screen name="workouts" options={tabOptions("Treinos", "list")} />
       <Tabs.Screen name="calories" options={tabOptions("Calorias", "fire")} />
+      <Tabs.Screen name="activity" options={tabOptions("Atividade", "trophy")} />
       <Tabs.Screen name="profile" options={tabOptions("Perfil", "user")} />
     </Tabs>
   );

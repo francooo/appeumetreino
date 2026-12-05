@@ -54,16 +54,16 @@ function publicCheckin(c: Checkin) {
 
 function validPhoto(photo: unknown): { error: string } | { photo: string | null } {
   if (photo === null || photo === undefined || photo === "") return { photo: null };
-  if (typeof photo !== "string" || !photo.startsWith("data:image/jpeg;base64,")) return { error: "Foto invalida" };
+  if (typeof photo !== "string" || !photo.startsWith("data:image/jpeg;base64,")) return { error: "Foto inválida" };
   if (photo.length > MAX_PHOTO_LENGTH) return { error: "Foto muito grande" };
   return { photo };
 }
 
 function validNote(note: unknown): { error: string } | { note: string | null } {
   if (note === null || note === undefined) return { note: null };
-  if (typeof note !== "string") return { error: "Comentario invalido" };
+  if (typeof note !== "string") return { error: "Comentário inválido" };
   const t = note.trim();
-  if (t.length > MAX_NOTE) return { error: `Comentario com mais de ${MAX_NOTE} caracteres` };
+  if (t.length > MAX_NOTE) return { error: `Comentário com mais de ${MAX_NOTE} caracteres` };
   return { note: t || null };
 }
 
@@ -175,7 +175,7 @@ export function registerCheckinRoutes(app: Express) {
       const today = todayBR();
       const to = DAY_RE.test(String(req.query.to)) ? String(req.query.to) : today;
       const from = DAY_RE.test(String(req.query.from)) ? String(req.query.from) : addDays(to, -29);
-      if (from > to || diffDays(to, from) > 366) return res.status(400).json({ message: "Periodo invalido" });
+      if (from > to || diffDays(to, from) > 366) return res.status(400).json({ message: "Período inválido" });
       const list = await storage.getCheckins(id, from, to);
       res.json(list.map(publicCheckin));
     } catch (error) {
@@ -189,27 +189,27 @@ export function registerCheckinRoutes(app: Express) {
     try {
       const id = String(req.params.id);
       const user = await storage.getUser(id);
-      if (!user) return res.status(404).json({ message: "Usuario nao encontrado" });
+      if (!user) return res.status(404).json({ message: "Usuário não encontrado" });
       const b = req.body ?? {};
       const now = new Date();
       const today = todayBR();
 
       // data: hoje (aceita 1 dia de diferença por causa do relógio e do fuso do aparelho)
       const day = DAY_RE.test(String(b.day)) ? String(b.day) : today;
-      if (Math.abs(diffDays(day, today)) > 1) return res.status(400).json({ message: "O check-in vale so para o dia de hoje" });
+      if (Math.abs(diffDays(day, today)) > 1) return res.status(400).json({ message: "O check-in vale só para o dia de hoje" });
       let doneAt = b.doneAt ? new Date(b.doneAt) : now;
-      if (Number.isNaN(doneAt.getTime())) return res.status(400).json({ message: "Horario invalido" });
-      if (doneAt.getTime() > now.getTime() + 5 * 60000) return res.status(400).json({ message: "Horario no futuro" });
+      if (Number.isNaN(doneAt.getTime())) return res.status(400).json({ message: "Horário inválido" });
+      if (doneAt.getTime() > now.getTime() + 5 * 60000) return res.status(400).json({ message: "Horário no futuro" });
       if (dayOf(doneAt) !== day) doneAt = now; // horário de outro dia: usa o de agora
 
       const activity = String(b.activity ?? "");
-      if (!ACTIVITY_IDS.includes(activity)) return res.status(400).json({ message: "Atividade invalida" });
+      if (!ACTIVITY_IDS.includes(activity)) return res.status(400).json({ message: "Atividade inválida" });
       const label = typeof b.activityLabel === "string" ? b.activityLabel.trim().slice(0, MAX_LABEL) : "";
       if (activity === "outra" && !label) return res.status(400).json({ message: "Diga qual foi a atividade" });
 
       const minutes = Number(b.minutes);
       if (!Number.isInteger(minutes) || minutes < RULES.minMinutes || minutes > RULES.maxMinutes) {
-        return res.status(400).json({ message: `Duracao de ${RULES.minMinutes} min a ${RULES.maxMinutes / 60} h` });
+        return res.status(400).json({ message: `Duração de ${RULES.minMinutes} min a ${RULES.maxMinutes / 60} h` });
       }
       const note = validNote(b.note);
       if ("error" in note) return res.status(400).json({ message: note.error });
@@ -271,10 +271,10 @@ export function registerCheckinRoutes(app: Express) {
     try {
       const id = String(req.params.id);
       const cid = String(req.params.cid);
-      if (!UUID_RE.test(cid)) return res.status(400).json({ message: "Check-in invalido" });
+      if (!UUID_RE.test(cid)) return res.status(400).json({ message: "Check-in inválido" });
       const user = await storage.getUser(id);
       const current = await storage.getCheckin(id, cid);
-      if (!user || !current) return res.status(404).json({ message: "Check-in nao encontrado" });
+      if (!user || !current) return res.status(404).json({ message: "Check-in não encontrado" });
       const b = req.body ?? {};
       const data: { note?: string | null; photo?: string | null } = {};
       if ("note" in b) {
@@ -303,10 +303,10 @@ export function registerCheckinRoutes(app: Express) {
     try {
       const id = String(req.params.id);
       const cid = String(req.params.cid);
-      if (!UUID_RE.test(cid)) return res.status(400).json({ message: "Check-in invalido" });
+      if (!UUID_RE.test(cid)) return res.status(400).json({ message: "Check-in inválido" });
       const user = await storage.getUser(id);
       const current = await storage.getCheckin(id, cid);
-      if (!user || !current) return res.status(404).json({ message: "Check-in nao encontrado" });
+      if (!user || !current) return res.status(404).json({ message: "Check-in não encontrado" });
       await storage.deleteCheckin(id, cid);
       const list = await recomputeDay(id, current.day, await storage.getCheckinsLite([id]));
       await syncBadges(id, list, goalOf(user));
@@ -321,7 +321,7 @@ export function registerCheckinRoutes(app: Express) {
     try {
       const id = String(req.params.id);
       const user = await storage.getUser(id);
-      if (!user) return res.status(404).json({ message: "Usuario nao encontrado" });
+      if (!user) return res.status(404).json({ message: "Usuário não encontrado" });
       res.json(await buildProgress(user, await storage.getCheckinsLite([id])));
     } catch (error) {
       console.error("Get progress error:", error);
@@ -349,7 +349,7 @@ export function registerCheckinRoutes(app: Express) {
         data.rankingName = n || null;
       }
       const user = await storage.updateSettings(id, data);
-      if (!user) return res.status(404).json({ message: "Usuario nao encontrado" });
+      if (!user) return res.status(404).json({ message: "Usuário não encontrado" });
       // a meta muda as medalhas de semana na meta
       if ("weeklyGoal" in data) await syncBadges(id, await storage.getCheckinsLite([id]), goalOf(user));
       res.json({
@@ -359,7 +359,7 @@ export function registerCheckinRoutes(app: Express) {
       });
     } catch (error) {
       console.error("Update settings error:", error);
-      res.status(500).json({ message: "Erro ao salvar as configuracoes" });
+      res.status(500).json({ message: "Erro ao salvar as configurações" });
     }
   });
 

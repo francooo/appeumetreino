@@ -56,6 +56,16 @@ const ICONS = {
   "trend-up": "<path d=\"m3 17 6-6 4 4 8-9M15 6h6v6\"/>",
   "trophy": "<path d=\"M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4\"/>",
   "user": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21a8 8 0 0 1 16 0\"/>",
+  // check-in (desenhados no mesmo estilo: traço 24x24)
+  "walk": "<circle cx=\"13\" cy=\"4\" r=\"2\"/><path d=\"m11 8-2 6 3 3v4M11 8l3 3 3 1M9 14l-2 7M11 8 8 10v3\"/>",
+  "bike": "<circle cx=\"5.5\" cy=\"17\" r=\"3.5\"/><circle cx=\"18.5\" cy=\"17\" r=\"3.5\"/><path d=\"M15 5h2l1.5 12M5.5 17 9 9h7M9 9l3.5 8h6M8 6h3\"/>",
+  "swim": "<circle cx=\"17\" cy=\"6\" r=\"2\"/><path d=\"M2 17c2 0 2 1.5 4 1.5S8 17 10 17s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5M5 13l5-4 3 2 3-2M10 9l4 5\"/>",
+  "yoga": "<circle cx=\"12\" cy=\"4\" r=\"2\"/><path d=\"M12 7v6M5 10l7 1 7-1M8 21l4-8 4 8M5 21h14\"/>",
+  "ball": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m12 7 4 3-1.5 4.5h-5L8 10zM12 3v4M16 10l4.5-1.5M14.5 14.5l2.5 4M9.5 14.5 7 18.5M8 10 3.5 8.5\"/>",
+  "music": "<path d=\"M9 18V5l11-2v13\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><circle cx=\"17\" cy=\"16\" r=\"3\"/>",
+  "moon": "<path d=\"M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z\"/>",
+  "trash": "<path d=\"M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3\"/>",
+  "medal": "<circle cx=\"12\" cy=\"15\" r=\"6\"/><path d=\"M8 9.5 5 3h5l2 4 2-4h5l-3 6.5M12 12.5l.8 1.6 1.7.2-1.2 1.2.3 1.7-1.6-.8-1.6.8.3-1.7-1.2-1.2 1.7-.2z\"/>",
 } as const;
 
 export type IconName = keyof typeof ICONS;

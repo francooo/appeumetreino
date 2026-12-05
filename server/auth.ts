@@ -54,9 +54,9 @@ export function sessionUser(req: Request): string | null {
 /** Rotas novas: exige token e que ele seja do usuário em :id. */
 export function requireOwner(req: Request, res: Response, next: NextFunction) {
   const token = bearer(req);
-  if (!token) return res.status(401).json({ message: "Sessao expirada. Entre de novo." });
+  if (!token) return res.status(401).json({ message: "Sessão expirada. Entre de novo." });
   const uid = verifySession(token);
-  if (!uid) return res.status(401).json({ message: "Sessao expirada. Entre de novo." });
+  if (!uid) return res.status(401).json({ message: "Sessão expirada. Entre de novo." });
   if (req.params.id && req.params.id !== uid) return res.status(403).json({ message: "Acesso negado" });
   next();
 }
@@ -66,7 +66,7 @@ export function ownerIfToken(req: Request, res: Response, next: NextFunction) {
   const token = bearer(req);
   if (!token) return next();
   const uid = verifySession(token);
-  if (!uid) return res.status(401).json({ message: "Sessao expirada. Entre de novo." });
+  if (!uid) return res.status(401).json({ message: "Sessão expirada. Entre de novo." });
   if (req.params.id && req.params.id !== uid) return res.status(403).json({ message: "Acesso negado" });
   next();
 }

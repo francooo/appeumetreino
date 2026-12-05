@@ -38,6 +38,9 @@ function RootLayoutNav() {
       <Stack.Screen name="edit-profile" />
       <Stack.Screen name="meal-entry" />
       <Stack.Screen name="barcode-scan" />
+      <Stack.Screen name="checkin-entry" />
+      <Stack.Screen name="medals" />
+      <Stack.Screen name="ranking" />
       <Stack.Screen name="(tabs)" />
     </Stack>
   );
