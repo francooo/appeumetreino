@@ -30,6 +30,10 @@ export const users = pgTable("users", {
   weeklyGoal: integer("weekly_goal").default(3),
   rankingOptIn: boolean("ranking_opt_in").default(false),
   rankingName: text("ranking_name"),
+  // Comunidade: aceite das regras, suspensão pelo admin e token de push (Expo)
+  communityAcceptedAt: timestamp("community_accepted_at"),
+  communityBannedAt: timestamp("community_banned_at"),
+  pushToken: text("push_token"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -161,6 +165,122 @@ export const userBadges = pgTable(
   (t) => [uniqueIndex("user_badges_user_badge_idx").on(t.userId, t.badgeId)],
 );
 
+// Comunidade: tópicos. status: visible | hidden (3 denúncias ou admin) | removed
+export const posts = pgTable(
+  "posts",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    category: text("category").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    // foto opcional (data URI JPEG 1080 px) e miniatura para o feed (240 px)
+    photo: text("photo"),
+    thumb: text("thumb"),
+    likeCount: integer("like_count").notNull().default(0),
+    commentCount: integer("comment_count").notNull().default(0),
+    status: text("status").notNull().default("visible"),
+    lastActivityAt: timestamp("last_activity_at").notNull().defaultNow(),
+    lastNotifiedAt: timestamp("last_notified_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    editedAt: timestamp("edited_at"),
+  },
+  (t) => [
+    index("posts_status_activity_idx").on(t.status, t.lastActivityAt),
+    index("posts_category_status_activity_idx").on(t.category, t.status, t.lastActivityAt),
+    index("posts_user_idx").on(t.userId, t.createdAt),
+  ],
+);
+
+// Comentários e respostas (parent_id aponta sempre para um comentário raiz: um nível só)
+export const postComments = pgTable(
+  "post_comments",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    parentId: uuid("parent_id"),
+    body: text("body").notNull(),
+    likeCount: integer("like_count").notNull().default(0),
+    status: text("status").notNull().default("visible"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    editedAt: timestamp("edited_at"),
+  },
+  (t) => [
+    index("post_comments_post_idx").on(t.postId, t.createdAt),
+    index("post_comments_user_idx").on(t.userId, t.createdAt),
+  ],
+);
+
+// Curtidas de tópicos e comentários (target_type: post | comment)
+export const postLikes = pgTable(
+  "post_likes",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    targetType: text("target_type").notNull(),
+    targetId: uuid("target_id").notNull(),
+    createdAt: timestamp("created_at").defaultNow(),
+  },
+  (t) => [uniqueIndex("post_likes_unique_idx").on(t.userId, t.targetType, t.targetId)],
+);
+
+// Denúncias (uma por usuário e alvo). resolution: restored | removed | banned
+export const reports = pgTable(
+  "reports",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    reporterId: uuid("reporter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    targetType: text("target_type").notNull(),
+    targetId: uuid("target_id").notNull(),
+    reason: text("reason").notNull(),
+    note: text("note"),
+    createdAt: timestamp("created_at").defaultNow(),
+    resolvedAt: timestamp("resolved_at"),
+    resolution: text("resolution"),
+  },
+  (t) => [
+    uniqueIndex("reports_unique_idx").on(t.reporterId, t.targetType, t.targetId),
+    index("reports_target_idx").on(t.targetType, t.targetId),
+  ],
+);
+
+// Bloqueios: quem bloqueia deixa de ver o bloqueado, e vice-versa
+export const userBlocks = pgTable(
+  "user_blocks",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    blockerId: uuid("blocker_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    blockedId: uuid("blocked_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").defaultNow(),
+  },
+  (t) => [uniqueIndex("user_blocks_unique_idx").on(t.blockerId, t.blockedId)],
+);
+
 export const registerSchema = z.object({
   name: z.string().min(1),
   email: z.string().email(),
@@ -185,3 +305,5 @@ export type Meal = typeof meals.$inferSelect;
 export type WeightEntry = typeof weights.$inferSelect;
 export type Checkin = typeof checkins.$inferSelect;
 export type UserBadge = typeof userBadges.$inferSelect;
+export type Post = typeof posts.$inferSelect;
+export type PostComment = typeof postComments.$inferSelect;

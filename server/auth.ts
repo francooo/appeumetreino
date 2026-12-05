@@ -70,3 +70,13 @@ export function ownerIfToken(req: Request, res: Response, next: NextFunction) {
   if (req.params.id && req.params.id !== uid) return res.status(403).json({ message: "Acesso negado" });
   next();
 }
+
+/** Admin da comunidade: e-mails na variável ADMIN_EMAILS (separados por vírgula). */
+export function isAdminEmail(email: string | null | undefined): boolean {
+  if (!email) return false;
+  const list = (process.env.ADMIN_EMAILS || "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return list.includes(email.trim().toLowerCase());
+}

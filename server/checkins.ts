@@ -406,7 +406,7 @@ export function registerCheckinRoutes(app: Express) {
 }
 
 /** Apelido escolhido, ou primeiro nome mais a inicial do último sobrenome ("Ana S."). */
-function displayName(u: User): string {
+export function displayName(u: User): string {
   if (u.rankingName) return u.rankingName;
   const parts = u.name.trim().split(/\s+/);
   return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.` : parts[0];

@@ -15,6 +15,7 @@ import { productByBarcode, searchTaco, searchUsda } from "./nutrition/index";
 import type { MealInput } from "./storage";
 import { ownerIfToken, signSession } from "./auth";
 import { registerCheckinRoutes } from "./checkins";
+import { registerCommunityRoutes } from "./community";
 
 // Dados do usuario devolvidos ao app (nunca inclui senha nem googleId)
 function toPublicUser(user: User) {
@@ -105,6 +106,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Check-in, progresso, configurações e ranking (exigem token)
   registerCheckinRoutes(app);
+  registerCommunityRoutes(app);
 
   app.post("/api/auth/register", async (req: Request, res: Response) => {
     try {
