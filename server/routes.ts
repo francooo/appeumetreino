@@ -13,6 +13,8 @@ import { GroqRateLimitError, identifyImage, isGroqConfigured } from "./groq";
 import { analyzeMealPhoto, validBarcode } from "./nutrition/analyze";
 import { productByBarcode, searchTaco, searchUsda } from "./nutrition/index";
 import type { MealInput } from "./storage";
+import { ownerIfToken, signSession } from "./auth";
+import { registerCheckinRoutes } from "./checkins";
 
 // Dados do usuario devolvidos ao app (nunca inclui senha nem googleId)
 function toPublicUser(user: User) {
@@ -23,8 +25,14 @@ function toPublicUser(user: User) {
     level: user.level,
     avatar: user.avatar ?? null,
     calorieGoal: user.calorieGoal ?? 2000,
+    weeklyGoal: user.weeklyGoal ?? 3,
+    rankingOptIn: user.rankingOptIn ?? false,
+    rankingName: user.rankingName ?? null,
   };
 }
+
+// Resposta de login/cadastro: dados públicos mais o token de sessão
+const withSession = (user: User) => ({ ...toPublicUser(user), token: signSession(user.id) });
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID_RE = /^[0-9a-f-]{36}$/i;
@@ -92,6 +100,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Rotas antigas por usuário: com token, só o dono; sem token ainda passa (APK 1.2.0 não manda)
+  app.use("/api/user/:id", ownerIfToken);
+
+  // Check-in, progresso, configurações e ranking (exigem token)
+  registerCheckinRoutes(app);
+
   app.post("/api/auth/register", async (req: Request, res: Response) => {
     try {
       const parsed = registerSchema.safeParse(req.body);
@@ -116,7 +130,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         password: hashedPassword,
       });
 
-      res.status(201).json(toPublicUser(user));
+      res.status(201).json(withSession(user));
     } catch (error) {
       console.error("Register error:", error);
       res.status(500).json({ message: "Erro ao criar conta" });
@@ -145,7 +159,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: "Email ou senha incorretos" });
       }
 
-      res.json(toPublicUser(user));
+      res.json(withSession(user));
     } catch (error) {
       console.error("Login error:", error);
       res.status(500).json({ message: "Erro ao entrar" });
@@ -211,7 +225,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             });
       }
 
-      res.json(toPublicUser(user));
+      res.json(withSession(user));
     } catch (error) {
       console.error("Google auth error:", error);
       res.status(500).json({ message: "Erro na autenticacao Google" });

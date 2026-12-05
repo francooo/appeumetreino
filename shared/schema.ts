@@ -8,6 +8,8 @@ import {
   jsonb,
   real,
   uniqueIndex,
+  index,
+  boolean,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -24,6 +26,10 @@ export const users = pgTable("users", {
   // Foto de perfil como data URI JPEG pequena (reduzida no app antes do envio)
   avatar: text("avatar"),
   calorieGoal: integer("calorie_goal").default(2000),
+  // Check-in: meta de dias ativos por semana e participação no ranking (opt-in, LGPD)
+  weeklyGoal: integer("weekly_goal").default(3),
+  rankingOptIn: boolean("ranking_opt_in").default(false),
+  rankingName: text("ranking_name"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -110,6 +116,51 @@ export const weights = pgTable(
   (t) => [uniqueIndex("weights_user_day_idx").on(t.userId, t.day)],
 );
 
+// Check-in de atividade física: um registro por atividade feita no dia (só o dia de hoje)
+export const checkins = pgTable(
+  "checkins",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    day: text("day").notNull(),
+    doneAt: timestamp("done_at").notNull(),
+    activity: text("activity").notNull(),
+    activityLabel: text("activity_label"),
+    minutes: integer("minutes").notNull(),
+    note: text("note"),
+    // foto do momento: data URI JPEG de 720 px reduzida no app
+    photo: text("photo"),
+    // pontos calculados pelo servidor (shared/gamification.ts)
+    xp: integer("xp").notNull(),
+    source: text("source").notNull().default("manual"),
+    workoutHistoryId: text("workout_history_id"),
+    createdAt: timestamp("created_at").defaultNow(),
+  },
+  (t) => [index("checkins_user_day_idx").on(t.userId, t.day)],
+);
+
+// Medalhas conquistadas. Nada é apagado: perdeu o critério, ganha revoked_at (histórico)
+export const userBadges = pgTable(
+  "user_badges",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    badgeId: text("badge_id").notNull(),
+    tier: text("tier").notNull(),
+    earnedAt: timestamp("earned_at").defaultNow(),
+    revokedAt: timestamp("revoked_at"),
+  },
+  (t) => [uniqueIndex("user_badges_user_badge_idx").on(t.userId, t.badgeId)],
+);
+
 export const registerSchema = z.object({
   name: z.string().min(1),
   email: z.string().email(),
@@ -132,3 +183,5 @@ export type Workout = typeof workouts.$inferSelect;
 export type WorkoutHistory = typeof workoutHistory.$inferSelect;
 export type Meal = typeof meals.$inferSelect;
 export type WeightEntry = typeof weights.$inferSelect;
+export type Checkin = typeof checkins.$inferSelect;
+export type UserBadge = typeof userBadges.$inferSelect;

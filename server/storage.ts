@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db } from "./db";
 import {
   users,
@@ -7,6 +7,10 @@ import {
   workoutHistory,
   meals,
   weights,
+  checkins,
+  userBadges,
+  type Checkin,
+  type UserBadge,
   type Meal,
   type WeightEntry,
   type User,
@@ -17,6 +21,31 @@ import {
 } from "../shared/schema";
 
 export type MealInput = Pick<Meal, "day" | "eatenAt" | "mealType" | "name" | "kcal" | "photo" | "items" | "nutrition">;
+
+export type CheckinInput = Pick<
+  Checkin,
+  "day" | "doneAt" | "activity" | "activityLabel" | "minutes" | "note" | "photo" | "xp" | "source" | "workoutHistoryId"
+>;
+
+/** Check-in sem a foto (para o motor da gamificação: listas longas sem carregar imagens). */
+export interface CheckinLite {
+  id: string;
+  userId: string;
+  day: string;
+  doneAt: Date;
+  activity: string;
+  minutes: number;
+  xp: number;
+  source: string;
+  hasPhoto: boolean;
+  noteLength: number;
+}
+
+export interface UserSettings {
+  weeklyGoal?: number;
+  rankingOptIn?: boolean;
+  rankingName?: string | null;
+}
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -47,6 +76,17 @@ export interface IStorage {
   ): Promise<Workout | undefined>;
   getHistoryByUser(userId: string): Promise<WorkoutHistory[]>;
   addHistory(userId: string, entry: Omit<WorkoutHistory, "userId">): Promise<WorkoutHistory>;
+  getCheckins(userId: string, from: string, to: string): Promise<Checkin[]>;
+  getCheckin(userId: string, checkinId: string): Promise<Checkin | undefined>;
+  getCheckinsLite(userIds: string[]): Promise<CheckinLite[]>;
+  addCheckin(userId: string, data: CheckinInput): Promise<Checkin>;
+  updateCheckin(userId: string, checkinId: string, data: Partial<Pick<Checkin, "note" | "photo" | "xp">>): Promise<Checkin | undefined>;
+  deleteCheckin(userId: string, checkinId: string): Promise<boolean>;
+  getUserBadges(userId: string): Promise<UserBadge[]>;
+  saveBadge(userId: string, badgeId: string, tier: string): Promise<void>;
+  revokeBadge(userId: string, badgeId: string): Promise<void>;
+  updateSettings(userId: string, data: UserSettings): Promise<User | undefined>;
+  getRankingUsers(): Promise<User[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -230,6 +270,99 @@ export class DatabaseStorage implements IStorage {
       .values({ ...entry, userId })
       .returning();
     return saved;
+  }
+
+  async getCheckins(userId: string, from: string, to: string): Promise<Checkin[]> {
+    return db
+      .select()
+      .from(checkins)
+      .where(and(eq(checkins.userId, userId), gte(checkins.day, from), lte(checkins.day, to)))
+      .orderBy(desc(checkins.doneAt));
+  }
+
+  async getCheckin(userId: string, checkinId: string): Promise<Checkin | undefined> {
+    const [c] = await db
+      .select()
+      .from(checkins)
+      .where(and(eq(checkins.id, checkinId), eq(checkins.userId, userId)));
+    return c;
+  }
+
+  async getCheckinsLite(userIds: string[]): Promise<CheckinLite[]> {
+    if (!userIds.length) return [];
+    return db
+      .select({
+        id: checkins.id,
+        userId: checkins.userId,
+        day: checkins.day,
+        doneAt: checkins.doneAt,
+        activity: checkins.activity,
+        minutes: checkins.minutes,
+        xp: checkins.xp,
+        source: checkins.source,
+        hasPhoto: sql<boolean>`${checkins.photo} is not null`,
+        noteLength: sql<number>`coalesce(char_length(${checkins.note}), 0)::int`,
+      })
+      .from(checkins)
+      .where(inArray(checkins.userId, userIds))
+      .orderBy(asc(checkins.doneAt));
+  }
+
+  async addCheckin(userId: string, data: CheckinInput): Promise<Checkin> {
+    const [saved] = await db.insert(checkins).values({ ...data, userId }).returning();
+    return saved;
+  }
+
+  async updateCheckin(
+    userId: string,
+    checkinId: string,
+    data: Partial<Pick<Checkin, "note" | "photo" | "xp">>,
+  ): Promise<Checkin | undefined> {
+    const [saved] = await db
+      .update(checkins)
+      .set(data)
+      .where(and(eq(checkins.id, checkinId), eq(checkins.userId, userId)))
+      .returning();
+    return saved;
+  }
+
+  async deleteCheckin(userId: string, checkinId: string): Promise<boolean> {
+    const deleted = await db
+      .delete(checkins)
+      .where(and(eq(checkins.id, checkinId), eq(checkins.userId, userId)))
+      .returning({ id: checkins.id });
+    return deleted.length > 0;
+  }
+
+  async getUserBadges(userId: string): Promise<UserBadge[]> {
+    return db.select().from(userBadges).where(eq(userBadges.userId, userId)).orderBy(asc(userBadges.earnedAt));
+  }
+
+  /** Grava a faixa conquistada (ou recuperada depois de revogada): earned_at passa a ser agora. */
+  async saveBadge(userId: string, badgeId: string, tier: string): Promise<void> {
+    await db
+      .insert(userBadges)
+      .values({ userId, badgeId, tier })
+      .onConflictDoUpdate({
+        target: [userBadges.userId, userBadges.badgeId],
+        set: { tier, earnedAt: new Date(), revokedAt: null },
+      });
+  }
+
+  async revokeBadge(userId: string, badgeId: string): Promise<void> {
+    await db
+      .update(userBadges)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(userBadges.userId, userId), eq(userBadges.badgeId, badgeId)));
+  }
+
+  async updateSettings(userId: string, data: UserSettings): Promise<User | undefined> {
+    const [user] = await db.update(users).set(data).where(eq(users.id, userId)).returning();
+    return user;
+  }
+
+  async getRankingUsers(): Promise<User[]> {
+    return db.select().from(users).where(eq(users.rankingOptIn, true));
   }
 }
 
