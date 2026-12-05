@@ -26,6 +26,10 @@ function NativeTabLayout() {
         <NativeIcon sf={{ default: "trophy", selected: "trophy.fill" }} />
         <Label>Atividade</Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="community">
+        <NativeIcon sf={{ default: "bubble.left.and.bubble.right", selected: "bubble.left.and.bubble.right.fill" }} />
+        <Label>Comunidade</Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
         <NativeIcon sf={{ default: "person", selected: "person.fill" }} />
         <Label>Perfil</Label>
@@ -39,11 +43,16 @@ function tabOptions(title: string, icon: IconName) {
     title,
     tabBarAccessibilityLabel: title,
     tabBarIcon: ({ color }: { color: string }) => (
-      <Icon name={icon} size={26} color={color} strokeWidth={2} />
+      <Icon name={icon} size={24} color={color} strokeWidth={2} />
     ),
     tabBarLabel: ({ color, focused }: { color: string; focused: boolean }) => (
       <View style={styles.labelWrap}>
-        <Text style={[styles.label, { color }, focused && styles.labelFocused]}>
+        <Text
+          style={[styles.label, { color }, focused && styles.labelFocused]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+        >
           {title}
         </Text>
         <View style={[styles.indicator, focused && { backgroundColor: color }]} />
@@ -77,6 +86,7 @@ function ClassicTabLayout() {
       <Tabs.Screen name="workouts" options={tabOptions("Treinos", "list")} />
       <Tabs.Screen name="calories" options={tabOptions("Calorias", "fire")} />
       <Tabs.Screen name="activity" options={tabOptions("Atividade", "trophy")} />
+      <Tabs.Screen name="community" options={tabOptions("Comunidade", "chat")} />
       <Tabs.Screen name="profile" options={tabOptions("Perfil", "user")} />
     </Tabs>
   );
@@ -96,7 +106,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: "Rubik_500Medium",
-    fontSize: 13,
+    fontSize: 11,
   },
   labelFocused: {
     fontFamily: "Rubik_600SemiBold",

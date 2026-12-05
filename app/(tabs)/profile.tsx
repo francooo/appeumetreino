@@ -162,6 +162,7 @@ export default function ProfileScreen() {
           onPress={() => router.push({ pathname: "/level-select", params: { from: "profile" } })}
         />
         <MenuRow icon="dumbbell" label="Equipamentos" onPress={() => router.push("/add-equipment")} />
+        <MenuRow icon="ban" label="Usuários bloqueados" onPress={() => router.push("/blocked-users")} />
         <MenuRow
           icon="bell"
           label="Preferências e notificações"

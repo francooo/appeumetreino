@@ -41,6 +41,10 @@ function RootLayoutNav() {
       <Stack.Screen name="checkin-entry" />
       <Stack.Screen name="medals" />
       <Stack.Screen name="ranking" />
+      <Stack.Screen name="community-post" />
+      <Stack.Screen name="community-new" />
+      <Stack.Screen name="community-admin" />
+      <Stack.Screen name="blocked-users" />
       <Stack.Screen name="(tabs)" />
     </Stack>
   );
