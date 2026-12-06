@@ -22,6 +22,7 @@ import { PrimaryButton } from "@/components/ui/Buttons";
 import { BackButton } from "@/components/ui/Layout";
 import { apiErrorMessage } from "@/hooks/useActivity";
 import { apiRequest, isAuthError } from "@/lib/query-client";
+import { maybeAskNotifications } from "@/lib/notifications";
 import { setEditingPost, type CommunityComment, type CommunityMe, type PostDetail } from "@/lib/community";
 import { CANETAS_NOTICE, CATEGORIES, LIMITS, REPORT_REASONS, SALE_MESSAGE, categoryLabel, flagSale, timeAgo } from "@/shared/community";
 
@@ -110,6 +111,7 @@ export default function CommunityPostScreen() {
       const wasReply = !!replyTo;
       setReplyTo(null);
       await load();
+      maybeAskNotifications();
       if (!wasReply) setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 150);
     } catch (e) {
       Alert.alert("Não foi possível enviar", apiErrorMessage(e, "Verifique sua conexão e tente de novo."));

@@ -166,7 +166,7 @@ export default function ProfileScreen() {
         <MenuRow
           icon="bell"
           label="Preferências e notificações"
-          onPress={() => Alert.alert("Em breve", "Preferências e notificações estarão disponíveis em breve.")}
+          onPress={() => router.push("/notifications")}
         />
         <MenuRow
           icon="info"

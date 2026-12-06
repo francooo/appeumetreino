@@ -50,7 +50,15 @@
           "cameraPermission": "Precisamos acessar sua camera para identificar seus equipamentos."
         }
       ],
-      "@react-native-google-signin/google-signin"
+      "@react-native-google-signin/google-signin",
+      "expo-background-task",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#315FE8"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

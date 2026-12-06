@@ -12,6 +12,7 @@ import { BackButton } from "@/components/ui/Layout";
 import { apiErrorMessage } from "@/hooks/useActivity";
 import { apiRequest } from "@/lib/query-client";
 import { getEditingPost } from "@/lib/community";
+import { maybeAskNotifications } from "@/lib/notifications";
 import { CANETAS_NOTICE, CATEGORIES, LIMITS, SALE_MESSAGE, flagSale } from "@/shared/community";
 
 async function toJpeg(uri: string, width: number, compress: number) {
@@ -89,6 +90,7 @@ export default function CommunityNewScreen() {
         const res = await apiRequest("POST", "/api/community/posts", { category, title, body, photo, thumb });
         const { id } = await res.json();
         router.replace({ pathname: "/community-post", params: { id } });
+        setTimeout(() => maybeAskNotifications(), 800);
       }
     } catch (e) {
       Alert.alert("Não foi possível publicar", apiErrorMessage(e, "Verifique sua conexão e tente de novo."));

@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 import Icon, { type IconName } from "@/components/Icon";
 import PostCard from "@/components/community/PostCard";
+import Bell from "@/components/community/Bell";
 import { PrimaryButton } from "@/components/ui/Buttons";
 import { useApp } from "@/contexts/AppContext";
 import { useCommunityFeed } from "@/hooks/useCommunity";
@@ -104,6 +105,7 @@ export default function CommunityScreen() {
     <View style={{ gap: 12, marginBottom: 12 }}>
       <View style={styles.titleRow}>
         <Text style={styles.title}>Comunidade</Text>
+        <View style={{ flex: 1 }} />
         {feed.me?.isAdmin ? (
           <Pressable
             onPress={() => router.push("/community-admin")}
@@ -115,6 +117,7 @@ export default function CommunityScreen() {
             <Text style={styles.adminText}>Moderação</Text>
           </Pressable>
         ) : null}
+        <Bell />
       </View>
       {feed.me?.banned ? (
         <View style={styles.banned}>
@@ -240,8 +243,8 @@ const styles = StyleSheet.create({
     color: Colors.onPrimary,
   },
   ruleText: { flex: 1, fontFamily: "Rubik_500Medium", fontSize: 15, color: Colors.text, lineHeight: 21 },
-  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontFamily: "Rubik_800ExtraBold", fontSize: 36, color: Colors.text },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  title: { fontFamily: "Rubik_800ExtraBold", fontSize: 32, color: Colors.text, flexShrink: 1 },
   adminBtn: {
     flexDirection: "row",
     alignItems: "center",

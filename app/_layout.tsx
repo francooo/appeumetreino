@@ -7,6 +7,9 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { queryClient } from "@/lib/query-client";
 import { AppProvider } from "@/contexts/AppContext";
+import * as Notifications from "expo-notifications";
+import { router } from "expo-router";
+import { syncNotificationsOnStart } from "@/lib/notifications";
 import {
   useFonts,
   Rubik_400Regular,
@@ -20,7 +23,27 @@ import { View } from "react-native";
 
 SplashScreen.preventAutoHideAsync();
 
+// Tocar numa notificação abre o tópico (ou a lista de avisos)
+function openFromNotification(response: Notifications.NotificationResponse | null) {
+  const data = response?.notification.request.content.data as { postId?: string; url?: string } | undefined;
+  if (data?.postId) router.push({ pathname: "/community-post", params: { id: data.postId } });
+  else if (data?.url) router.push(data.url as any);
+}
+
+function useNotificationNavigation() {
+  useEffect(() => {
+    syncNotificationsOnStart();
+    // app aberto pela notificação estando fechado
+    Notifications.getLastNotificationResponseAsync().then((r) => {
+      if (r) setTimeout(() => openFromNotification(r), 600);
+    });
+    const sub = Notifications.addNotificationResponseReceivedListener(openFromNotification);
+    return () => sub.remove();
+  }, []);
+}
+
 function RootLayoutNav() {
+  useNotificationNavigation();
   return (
     <Stack screenOptions={{ headerShown: false, headerBackTitle: "Voltar" }}>
       <Stack.Screen name="index" />
@@ -45,6 +68,7 @@ function RootLayoutNav() {
       <Stack.Screen name="community-new" />
       <Stack.Screen name="community-admin" />
       <Stack.Screen name="blocked-users" />
+      <Stack.Screen name="notifications" />
       <Stack.Screen name="(tabs)" />
     </Stack>
   );

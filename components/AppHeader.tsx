@@ -5,6 +5,7 @@ import Colors from "@/constants/colors";
 import Icon from "@/components/Icon";
 import Avatar from "@/components/Avatar";
 import { useApp } from "@/contexts/AppContext";
+import Bell from "@/components/community/Bell";
 
 // Cabecalho das abas principais: marca + slogan + avatar que abre o Perfil
 export default function AppHeader() {
@@ -19,6 +20,7 @@ export default function AppHeader() {
           {"DISCIPLINA HOJE,\nRESULTADOS SEMPRE."}
         </Text>
       </View>
+      <Bell />
       <Pressable
         onPress={() => router.push("/(tabs)/profile")}
         style={({ pressed }) => [styles.avatar, pressed && { opacity: 0.8 }]}
@@ -37,6 +39,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 10,
     marginBottom: 20,
   },
   brand: {
