@@ -72,6 +72,9 @@ function RootLayoutNav() {
       <Stack.Screen name="nutrition-setup" />
       <Stack.Screen name="nutrition-plan" />
       <Stack.Screen name="nutrition-chat" />
+      <Stack.Screen name="progress-photos" />
+      <Stack.Screen name="progress-camera" />
+      <Stack.Screen name="progress-compare" />
       <Stack.Screen name="(tabs)" />
     </Stack>
   );

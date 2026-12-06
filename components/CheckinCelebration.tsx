@@ -6,7 +6,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 import Icon from "@/components/Icon";
 import Medal from "@/components/Medal";
-import { PrimaryButton } from "@/components/ui/Buttons";
+import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
+import ShareSheet from "@/components/share/ShareSheet";
+import type { ShareContent } from "@/components/share/ShareCard";
 import { BADGE_TIER_LABEL } from "@/shared/badges";
 import { TIER_COLORS, TIER_LABEL } from "@/shared/gamification";
 import type { CheckinResult } from "@/lib/activity";
@@ -17,6 +19,7 @@ export default function CheckinCelebration({ result, onClose }: { result: Checki
   const insets = useSafeAreaInsets();
   // etapa 0 = XP; 1..n = medalhas novas
   const [step, setStep] = useState(0);
+  const [share, setShare] = useState<ShareContent | null>(null);
 
   useEffect(() => {
     if (!result) return;
@@ -104,6 +107,27 @@ export default function CheckinCelebration({ result, onClose }: { result: Checki
               {step === 0 ? `${badges.length} ${badges.length === 1 ? "medalha nova" : "medalhas novas"}` : `${step} de ${badges.length}`}
             </Text>
           ) : null}
+          {step === 0 ? (
+            <SecondaryButton
+              label="Compartilhar"
+              icon="send"
+              onPress={() =>
+                setShare({
+                  kind: "checkin",
+                  day: result.checkin.day,
+                  activity: result.checkin.activity,
+                  activityLabel: result.checkin.activityLabel,
+                  minutes: result.checkin.minutes,
+                  xp: result.xpGained,
+                  photo: result.checkin.photo,
+                  dayStreak: result.streaks.day,
+                  weekActive: result.progress.week.activeDays,
+                  weeklyGoal: result.progress.weeklyGoal,
+                  level: result.progress.level,
+                })
+              }
+            />
+          ) : null}
           <PrimaryButton
             label={isLast ? "Concluir" : step === 0 ? "Ver medalhas" : "Próxima medalha"}
             trailingIcon={isLast ? null : "arrow-right"}
@@ -116,6 +140,7 @@ export default function CheckinCelebration({ result, onClose }: { result: Checki
           ) : null}
         </View>
       </View>
+      <ShareSheet content={share} onClose={() => setShare(null)} />
     </Modal>
   );
 }

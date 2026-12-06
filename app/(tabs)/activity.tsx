@@ -17,6 +17,8 @@ import Icon, { type IconName } from "@/components/Icon";
 import AppHeader from "@/components/AppHeader";
 import Medal from "@/components/Medal";
 import ProgressRing from "@/components/ui/ProgressRing";
+import ShareSheet from "@/components/share/ShareSheet";
+import type { ShareContent } from "@/components/share/ShareCard";
 import { PrimaryButton } from "@/components/ui/Buttons";
 import { Sparks } from "@/components/ui/Layout";
 import { useApp } from "@/contexts/AppContext";
@@ -132,6 +134,7 @@ export default function ActivityScreen() {
   const { logout, updateCheckinSettings } = useApp();
   const { progress, checkins, isLoading, error, needsLogin, reload } = useActivity();
   const [goalOpen, setGoalOpen] = useState(false);
+  const [share, setShare] = useState<ShareContent | null>(null);
 
   const openNew = () => {
     setSelectedCheckin(null);
@@ -288,6 +291,26 @@ export default function ActivityScreen() {
                   </Text>
                 </View>
               )}
+              {progress.week.activeDays > 0 ? (
+                <Pressable
+                  onPress={() =>
+                    setShare({
+                      kind: "week",
+                      days: progress.week.days,
+                      activeDays: progress.week.activeDays,
+                      weeklyGoal: progress.weeklyGoal,
+                      weekXp: progress.week.xp,
+                      weekStreak: progress.streaks.week,
+                      level: progress.level,
+                    })
+                  }
+                  style={styles.shareWeek}
+                  accessibilityRole="button"
+                >
+                  <Icon name="send" size={20} color={Colors.secondary} />
+                  <Text style={styles.shareWeekText}>Compartilhar minha semana</Text>
+                </Pressable>
+              ) : null}
             </View>
 
             {/* Desafio do mês */}
@@ -384,11 +407,14 @@ export default function ActivityScreen() {
           }
         }}
       />
+      <ShareSheet content={share} onClose={() => setShare(null)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  shareWeek: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 4 },
+  shareWeekText: { fontFamily: "Rubik_600SemiBold", fontSize: 15, color: Colors.secondary },
   container: { flex: 1, backgroundColor: Colors.background },
   center: { alignItems: "center", justifyContent: "center", paddingHorizontal: 28, gap: 14 },
   content: { paddingHorizontal: 20 },

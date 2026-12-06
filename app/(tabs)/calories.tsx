@@ -355,6 +355,14 @@ export default function CaloriesScreen() {
             icon="scale"
             onPress={() => setWeightPromptOpen(true)}
           />
+          <Pressable
+            onPress={() => router.push("/progress-photos")}
+            style={styles.manualLink}
+            accessibilityRole="button"
+          >
+            <Icon name="camera" size={22} color={Colors.secondary} />
+            <Text style={styles.manualText}>Comparar fotos antes e depois</Text>
+          </Pressable>
         </View>
       </ScrollView>
 

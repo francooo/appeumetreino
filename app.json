@@ -3,7 +3,7 @@
     "name": "Eu me treino",
     "slug": "eu-me-treino",
     "owner": "francooo",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "eume-treino",
@@ -20,7 +20,7 @@
     },
     "android": {
       "package": "com.eumetreino",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "backgroundColor": "#C7F000",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -52,6 +52,14 @@
       ],
       "@react-native-google-signin/google-signin",
       "expo-background-task",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Precisamos acessar suas fotos para salvar as imagens que você compartilha.",
+          "savePhotosPermission": "Precisamos salvar na galeria as imagens que você compartilha.",
+          "granularPermissions": ["photo"]
+        }
+      ],
       [
         "expo-notifications",
         {
