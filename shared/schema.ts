@@ -281,6 +281,31 @@ export const userBlocks = pgTable(
   (t) => [uniqueIndex("user_blocks_unique_idx").on(t.blockerId, t.blockedId)],
 );
 
+// Avisos do sininho: comentário no meu tópico, resposta ao meu comentário, curtida no meu tópico.
+// O app lê no sininho e, em segundo plano, mostra como notificação local (sem Firebase).
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: text("type").notNull(), // comment | reply | like_post
+    actorId: uuid("actor_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    commentId: uuid("comment_id"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    readAt: timestamp("read_at"),
+  },
+  (t) => [index("notifications_user_idx").on(t.userId, t.createdAt)],
+);
+
 export const registerSchema = z.object({
   name: z.string().min(1),
   email: z.string().email(),

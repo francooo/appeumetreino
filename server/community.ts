@@ -3,12 +3,12 @@
 // LGPD: o app recebe só nome curto, foto de perfil e nível do autor. Nunca id, e-mail
 // ou dados de check-in. Conteúdo de quem foi suspenso ou bloqueado não aparece.
 import type { Express, Request, Response } from "express";
-import { and, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "./db";
 import { isAdminEmail, requireOwner, sessionUser } from "./auth";
 import { storage, type CheckinLite } from "./storage";
 import { displayName } from "./checkins";
-import { posts, postComments, postLikes, reports, userBlocks, users, type Post, type PostComment, type User } from "../shared/schema";
+import { notifications, posts, postComments, postLikes, reports, userBlocks, users, type Post, type PostComment, type User } from "../shared/schema";
 import { CATEGORY_IDS, LIMITS, REPORT_REASON_IDS, SALE_MESSAGE, flagSale } from "../shared/community";
 import { RULES, clampGoal, levelOf, totalXp } from "../shared/gamification";
 
@@ -492,6 +492,7 @@ export function registerCommunityRoutes(app: Express) {
       const [c] = await db.insert(postComments).values({ postId: pid, userId: user.id, parentId, body }).returning();
       await recountComments(pid);
       await db.update(posts).set({ lastActivityAt: new Date() }).where(eq(posts.id, pid));
+      await addCommentNotifications(pid, t.userId, c, user.id);
       notifyComment(pid, c, user).catch((e) => console.error("Push error:", e));
       res.status(201).json({ id: c.id, parentId });
     } catch (error) {
@@ -550,7 +551,12 @@ export function registerCommunityRoutes(app: Express) {
       const t = await findTarget(type, id);
       if (!t || t.status !== "visible") return res.status(404).json({ message: "Não encontrado" });
       if (on) {
-        await db.insert(postLikes).values({ userId: user.id, targetType: type, targetId: id }).onConflictDoNothing();
+        const inserted = await db
+          .insert(postLikes)
+          .values({ userId: user.id, targetType: type, targetId: id })
+          .onConflictDoNothing()
+          .returning({ id: postLikes.id });
+        if (inserted.length && type === "post") await addLikeNotification(id, t.userId, user.id);
       } else {
         await db
           .delete(postLikes)
@@ -646,6 +652,49 @@ export function registerCommunityRoutes(app: Express) {
     }
   });
 
+  // ---------- sininho ----------
+  // Lista dos avisos (últimos 50) e quantos não foram lidos
+  app.get("/api/community/notifications", async (req: Request, res: Response) => {
+    try {
+      const me = sessionUser(req)!;
+      res.json(await listNotifications(me, null, 50));
+    } catch (error) {
+      console.error("Notifications error:", error);
+      res.status(500).json({ message: "Erro ao carregar os avisos" });
+    }
+  });
+
+  // Verificação em segundo plano: avisos não lidos criados depois de ?since= (ISO)
+  app.get("/api/community/notifications/new", async (req: Request, res: Response) => {
+    try {
+      const me = sessionUser(req)!;
+      const since = typeof req.query.since === "string" && !Number.isNaN(Date.parse(req.query.since)) ? new Date(req.query.since) : null;
+      res.json(await listNotifications(me, since, 10, true));
+    } catch (error) {
+      console.error("Notifications new error:", error);
+      res.status(500).json({ message: "Erro ao carregar os avisos" });
+    }
+  });
+
+  // Marcar como lidos: { all: true } ou { ids: [...] }
+  app.post("/api/community/notifications/read", async (req: Request, res: Response) => {
+    try {
+      const me = sessionUser(req)!;
+      const ids: string[] = Array.isArray(req.body?.ids) ? req.body.ids.filter((x: unknown) => typeof x === "string" && UUID_RE.test(x)).slice(0, 100) : [];
+      const where =
+        req.body?.all === true
+          ? and(eq(notifications.userId, me), isNull(notifications.readAt))
+          : ids.length
+            ? and(eq(notifications.userId, me), inArray(notifications.id, ids))
+            : null;
+      if (where) await db.update(notifications).set({ readAt: new Date() }).where(where);
+      res.json({ ok: true });
+    } catch (error) {
+      console.error("Notifications read error:", error);
+      res.status(500).json({ message: "Erro ao salvar" });
+    }
+  });
+
   // ---------- moderação (admin) ----------
   async function requireAdmin(req: Request, res: Response): Promise<boolean> {
     const user = await getUser(sessionUser(req)!);
@@ -729,6 +778,101 @@ export function registerCommunityRoutes(app: Express) {
       res.status(500).json({ message: "Erro ao moderar" });
     }
   });
+}
+
+// ---------- sininho: criação e leitura ----------
+async function addCommentNotifications(postId: string, postAuthor: string, c: PostComment, actor: string) {
+  const rows: { userId: string; type: string }[] = [];
+  if (postAuthor !== actor) rows.push({ userId: postAuthor, type: "comment" });
+  if (c.parentId) {
+    const [parent] = await db.select({ userId: postComments.userId }).from(postComments).where(eq(postComments.id, c.parentId));
+    if (parent && parent.userId !== actor) {
+      // o autor do tópico que também é o autor do comentário recebe só a resposta
+      const i = rows.findIndex((r) => r.userId === parent.userId);
+      if (i >= 0) rows.splice(i, 1);
+      rows.push({ userId: parent.userId, type: "reply" });
+    }
+  }
+  if (!rows.length) return;
+  await db.insert(notifications).values(rows.map((r) => ({ ...r, actorId: actor, postId, commentId: c.id })));
+}
+
+// Curtida no tópico: um aviso por pessoa e tópico (curtir, descurtir e curtir de novo não repete)
+async function addLikeNotification(postId: string, postAuthor: string, actor: string) {
+  if (postAuthor === actor) return;
+  const [exists] = await db
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(and(eq(notifications.userId, postAuthor), eq(notifications.actorId, actor), eq(notifications.postId, postId), eq(notifications.type, "like_post")));
+  if (!exists) await db.insert(notifications).values({ userId: postAuthor, type: "like_post", actorId: actor, postId });
+}
+
+const NOTIF_TEXT: Record<string, string> = {
+  comment: "comentou no seu tópico",
+  reply: "respondeu seu comentário",
+  like_post: "curtiu seu tópico",
+};
+
+async function listNotifications(me: string, since: Date | null, limit: number, unreadOnly = false) {
+  const hidden = await hiddenAuthors(me);
+  const conds = [
+    eq(notifications.userId, me),
+    since ? gt(notifications.createdAt, since) : undefined,
+    unreadOnly ? isNull(notifications.readAt) : undefined,
+    hidden.length ? sql`${notifications.actorId} not in (${sql.join(hidden.map((h) => sql`${h}::uuid`), sql`, `)})` : undefined,
+    sql`${posts.status} <> 'removed'`,
+  ].filter(Boolean);
+  const rows = await db
+    .select({
+      id: notifications.id,
+      type: notifications.type,
+      actorId: notifications.actorId,
+      postId: notifications.postId,
+      commentId: notifications.commentId,
+      createdAt: notifications.createdAt,
+      readAt: notifications.readAt,
+      postTitle: posts.title,
+      commentBody: postComments.body,
+      commentStatus: postComments.status,
+    })
+    .from(notifications)
+    .innerJoin(posts, eq(posts.id, notifications.postId))
+    .leftJoin(postComments, eq(postComments.id, notifications.commentId))
+    .where(and(...conds))
+    .orderBy(desc(notifications.createdAt))
+    .limit(limit);
+  const visible = rows.filter((r) => !r.commentId || r.commentStatus === "visible");
+  const authors = await authorsOf(visible.map((r) => r.actorId));
+  const [{ n }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(notifications)
+    .innerJoin(posts, eq(posts.id, notifications.postId))
+    .where(
+      and(
+        eq(notifications.userId, me),
+        isNull(notifications.readAt),
+        sql`${posts.status} <> 'removed'`,
+        hidden.length ? sql`${notifications.actorId} not in (${sql.join(hidden.map((h) => sql`${h}::uuid`), sql`, `)})` : undefined,
+      ),
+    );
+  return {
+    unread: n,
+    items: visible.map((r) => {
+      const a = authors.get(r.actorId) ?? UNKNOWN;
+      const body = r.commentBody ?? "";
+      return {
+        id: r.id,
+        type: r.type,
+        postId: r.postId,
+        title: `${a.name} ${NOTIF_TEXT[r.type] ?? "interagiu com você"}`,
+        text: r.commentId ? (body.length > 120 ? `${body.slice(0, 120)}…` : body) : r.postTitle,
+        postTitle: r.postTitle,
+        actor: a,
+        createdAt: r.createdAt,
+        read: !!r.readAt,
+      };
+    }),
+  };
 }
 
 // ---------- notificações push (Expo) ----------
