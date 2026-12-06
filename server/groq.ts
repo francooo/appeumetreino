@@ -66,3 +66,50 @@ export async function identifyImage(base64Jpeg: string, prompt: string, maxToken
     throw e;
   }
 }
+
+// ---------- texto (assistente de nutrição) ----------
+export interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+async function callText(useModel: string, messages: ChatMessage[], maxTokens: number): Promise<string> {
+  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: useModel,
+      temperature: 0.4,
+      max_tokens: maxTokens,
+      reasoning_effort: "none",
+      response_format: { type: "json_object" },
+      messages,
+    }),
+  });
+  if (res.status === 429) throw new GroqRateLimitError(waitSeconds(res.headers));
+  if (!res.ok) throw new Error(`Groq API ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content ?? "";
+}
+
+/** Conversa só com texto; a resposta precisa ser um objeto JSON. Devolve o objeto (ou null se não vier JSON). */
+export async function chatJson<T = Record<string, unknown>>(messages: ChatMessage[], maxTokens = 700): Promise<T | null> {
+  if (!apiKey) return null;
+  let text: string;
+  try {
+    text = await callText(model, messages, maxTokens);
+  } catch (e) {
+    if (e instanceof GroqRateLimitError && fallbackModel && fallbackModel !== model) {
+      text = await callText(fallbackModel, messages, maxTokens);
+    } else {
+      throw e;
+    }
+  }
+  const m = text.match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try {
+    return JSON.parse(m[0]) as T;
+  } catch {
+    return null;
+  }
+}

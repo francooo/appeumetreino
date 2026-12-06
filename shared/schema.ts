@@ -306,6 +306,54 @@ export const notifications = pgTable(
   (t) => [index("notifications_user_idx").on(t.userId, t.createdAt)],
 );
 
+// Plano alimentar: questionário (dados de saúde, com consentimento LGPD), planos e conversa com a assistente
+export const nutritionProfiles = pgTable("nutrition_profiles", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  data: jsonb("data").notNull(), // NutritionProfile (shared/mealplan.ts), sem o peso (vem de weights)
+  consentAt: timestamp("consent_at").notNull(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const mealPlans = pgTable(
+  "meal_plans",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    seed: integer("seed").notNull(),
+    targets: jsonb("targets").notNull(),
+    plan: jsonb("plan").notNull(),
+    profile: jsonb("profile").notNull(), // perfil usado (com o peso do momento)
+    assessment: jsonb("assessment"), // { summary, tips[] } da assistente
+    status: text("status").notNull().default("active"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("meal_plans_user_idx").on(t.userId, t.status)],
+);
+
+export const nutritionMessages = pgTable(
+  "nutrition_messages",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role").notNull(), // user | assistant
+    content: text("content").notNull(),
+    action: jsonb("action"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("nutrition_messages_user_idx").on(t.userId, t.createdAt)],
+);
+
 export const registerSchema = z.object({
   name: z.string().min(1),
   email: z.string().email(),
