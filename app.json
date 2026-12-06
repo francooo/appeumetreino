@@ -3,7 +3,7 @@
     "name": "Eu me treino",
     "slug": "eu-me-treino",
     "owner": "francooo",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "eume-treino",
@@ -20,7 +20,7 @@
     },
     "android": {
       "package": "com.eumetreino",
-      "versionCode": 4,
+      "versionCode": 5,
       "adaptiveIcon": {
         "backgroundColor": "#C7F000",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
