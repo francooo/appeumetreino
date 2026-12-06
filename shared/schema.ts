@@ -337,6 +337,25 @@ export const mealPlans = pgTable(
   (t) => [index("meal_plans_user_idx").on(t.userId, t.status)],
 );
 
+// Fotos de evolução (antes e atual). Dado sensível: só o dono vê, nunca vai para a Comunidade.
+export const progressPhotos = pgTable(
+  "progress_photos",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    day: text("day").notNull(),
+    photo: text("photo").notNull(), // JPEG base64, 1080 px de altura
+    thumb: text("thumb").notNull(), // miniatura para a linha do tempo
+    weightKg: real("weight_kg"), // peso do dia (ou o último antes dele)
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("progress_photos_user_idx").on(t.userId, t.day)],
+);
+
 export const nutritionMessages = pgTable(
   "nutrition_messages",
   {
