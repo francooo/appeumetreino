@@ -69,6 +69,9 @@ function RootLayoutNav() {
       <Stack.Screen name="community-admin" />
       <Stack.Screen name="blocked-users" />
       <Stack.Screen name="notifications" />
+      <Stack.Screen name="nutrition-setup" />
+      <Stack.Screen name="nutrition-plan" />
+      <Stack.Screen name="nutrition-chat" />
       <Stack.Screen name="(tabs)" />
     </Stack>
   );

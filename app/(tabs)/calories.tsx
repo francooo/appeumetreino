@@ -23,6 +23,7 @@ import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
 import { Sparks } from "@/components/ui/Layout";
 import { useApp } from "@/contexts/AppContext";
 import { useCalories } from "@/hooks/useCalories";
+import { useNutritionPlan } from "@/hooks/useNutritionPlan";
 import { setSelectedMeal } from "@/lib/mealSelection";
 import {
   addDays,
@@ -141,6 +142,8 @@ export default function CaloriesScreen() {
   const [weightPromptOpen, setWeightPromptOpen] = useState(false);
   const { meals, weights, latestWeight, goal, total, progress, isLoading, error, saveWeight } =
     useCalories(day);
+  const { plan: nutritionPlan, isLoading: planLoading } = useNutritionPlan();
+  const planToday = nutritionPlan?.plan.days[nutritionPlan.today];
 
   const isToday = day === todayKey();
   const percent = Math.round(progress * 100);
@@ -266,6 +269,45 @@ export default function CaloriesScreen() {
             </View>
           ) : null}
         </View>
+
+        {/* Plano alimentar da assistente */}
+        <Pressable
+          onPress={() => router.push(nutritionPlan ? "/nutrition-plan" : "/nutrition-setup")}
+          style={({ pressed }) => [styles.card, pressed && { opacity: 0.9 }]}
+          accessibilityRole="button"
+          accessibilityLabel={nutritionPlan ? "Abrir plano alimentar" : "Montar plano alimentar com a assistente"}
+        >
+          <View style={styles.cardTitleRow}>
+            <View style={[styles.cardIcon, { backgroundColor: Colors.cobaltSoft }]}>
+              <Icon name="leaf" size={26} color={Colors.text} strokeWidth={2.2} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>Plano alimentar</Text>
+              <Text style={styles.planSub}>
+                {nutritionPlan ? `${nutritionPlan.targets.kcal} kcal por dia` : "Com a assistente de nutrição"}
+              </Text>
+            </View>
+            <Icon name="chevron-right" size={24} color={Colors.textMuted} />
+          </View>
+          {planLoading && !nutritionPlan ? null : planToday ? (
+            <View style={styles.planMeals}>
+              {planToday.meals.map((m) => (
+                <View key={m.slot} style={styles.planMealRow}>
+                  <Text style={styles.planMealLabel}>{m.label}</Text>
+                  <Text style={styles.planMealItems} numberOfLines={1}>
+                    {m.items.map((i) => i.name).join(", ")}
+                  </Text>
+                  <Text style={styles.planMealKcal}>{m.totals.kcal}</Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={styles.planSub}>
+              Perder, manter ou ganhar peso: responda algumas perguntas e receba um cardápio da semana com o que você
+              gosta de comer.
+            </Text>
+          )}
+        </Pressable>
 
         {/* Peso corporal */}
         <View style={[styles.card, styles.weightCard]}>
@@ -443,6 +485,12 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 6,
   },
+  planSub: { fontFamily: "Rubik_400Regular", fontSize: 14, color: Colors.textSecondary },
+  planMeals: { gap: 8 },
+  planMealRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  planMealLabel: { width: 104, fontFamily: "Rubik_600SemiBold", fontSize: 13, color: Colors.text },
+  planMealItems: { flex: 1, fontFamily: "Rubik_400Regular", fontSize: 13, color: Colors.textSecondary },
+  planMealKcal: { fontFamily: "Rubik_500Medium", fontSize: 13, color: Colors.textSecondary },
   cardTitleRow: {
     flexDirection: "row",
     alignItems: "center",
