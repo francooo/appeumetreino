@@ -15,6 +15,8 @@ import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
 import { useApp } from "@/contexts/AppContext";
 import type { Workout, WorkoutHistory, Exercise } from "@/lib/storage";
+import SetLogger, { type SetRow } from "@/components/workout/SetLogger";
+import { isTimed } from "@/shared/exercises";
 
 export default function ActiveWorkoutScreen() {
   const insets = useSafeAreaInsets();
@@ -39,7 +41,14 @@ export default function ActiveWorkoutScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const exerciseStatesRef = useRef<Record<number, { timeLeft: number; timerStarted: boolean; isPaused: boolean }>>({});
 
+  // Séries registradas de cada exercício (ficam aqui para não se perderem ao trocar de exercício)
+  const [setRows, setSetRows] = useState<Record<number, SetRow[]>>({});
+
   const currentExercise = exercises[currentIndex];
+  const currentRows = setRows[currentIndex];
+  const allSetsSaved = !!currentRows?.length && currentRows.every((r) => r.savedId);
+  // Libera ao fim do cronômetro ou quando todas as séries já foram registradas
+  const canComplete = timeLeft <= 0 || allSetsSaved;
   const allCompleted = completedIndices.size === exercises.length;
   const progress = exercises.length > 0 ? completedIndices.size / exercises.length : 0;
 
@@ -274,11 +283,11 @@ export default function ActiveWorkoutScreen() {
                 ) : null}
                 <Pressable
                   onPress={completeExercise}
-                  disabled={timeLeft > 0}
+                  disabled={!canComplete}
                   style={({ pressed }) => [
                     styles.timerBtn,
                     styles.completeBtn,
-                    timeLeft > 0 && styles.disabledBtn,
+                    !canComplete && styles.disabledBtn,
                     pressed && { opacity: 0.8 },
                   ]}
                   testID="complete-exercise-button"
@@ -295,7 +304,16 @@ export default function ActiveWorkoutScreen() {
             style={styles.exerciseList}
             contentContainerStyle={{ paddingBottom: Platform.OS === "web" ? 34 : insets.bottom + 20 }}
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
           >
+            {currentExercise && !isTimed(currentExercise.reps) ? (
+              <SetLogger
+                key={currentIndex}
+                exercise={currentExercise}
+                rows={currentRows}
+                onChange={(update) => setSetRows((all) => ({ ...all, [currentIndex]: update(all[currentIndex] ?? []) }))}
+              />
+            ) : null}
             {exercises.map((ex: Exercise, idx: number) => {
               const isCompleted = completedIndices.has(idx);
               const isCurrent = idx === currentIndex;

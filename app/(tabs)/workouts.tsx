@@ -75,6 +75,21 @@ export default function WorkoutsScreen() {
         </Text>
       </Pressable>
 
+      <Pressable
+        onPress={() => router.push("/exercise-progress")}
+        style={({ pressed }) => [styles.row, { marginTop: 14, marginBottom: 0 }, pressed && styles.pressed]}
+        accessibilityRole="button"
+      >
+        <View style={[styles.rowIcon, { backgroundColor: Colors.cobaltSoft }]}>
+          <Icon name="trend-up" size={20} color={Colors.secondary} strokeWidth={2.2} />
+        </View>
+        <View style={styles.rowInfo}>
+          <Text style={styles.rowTitle}>Diário de séries</Text>
+          <Text style={styles.rowMeta}>Carga e repetições de cada exercício</Text>
+        </View>
+        <Icon name="chevron-right" size={20} color={Colors.textSecondary} />
+      </Pressable>
+
       <Text style={styles.sectionTitle}>Seus treinos</Text>
       {sortedWorkouts.length === 0 ? (
         <View style={styles.emptyCard}>

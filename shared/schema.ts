@@ -337,6 +337,31 @@ export const mealPlans = pgTable(
   (t) => [index("meal_plans_user_idx").on(t.userId, t.status)],
 );
 
+// Diário de séries: carga e repetições. `analysis` só tem números por repetição (sem vídeo nem pontos do corpo).
+export const workoutSets = pgTable(
+  "workout_sets",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    day: text("day").notNull(),
+    doneAt: timestamp("done_at").notNull().defaultNow(),
+    exerciseKey: text("exercise_key").notNull(), // shared/exercises.ts
+    exerciseName: text("exercise_name").notNull(),
+    setNumber: integer("set_number").notNull(),
+    reps: integer("reps").notNull(),
+    weightKg: real("weight_kg"), // null = peso do corpo
+    source: text("source").notNull().default("manual"), // manual | camera
+    score: integer("score"), // 0 a 100, só na análise pela câmera
+    analysis: jsonb("analysis"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("workout_sets_user_ex_idx").on(t.userId, t.exerciseKey, t.day)],
+);
+
 // Fotos de evolução (antes e atual). Dado sensível: só o dono vê, nunca vai para a Comunidade.
 export const progressPhotos = pgTable(
   "progress_photos",
@@ -394,6 +419,7 @@ export type Equipment = typeof equipment.$inferSelect;
 export type Workout = typeof workouts.$inferSelect;
 export type WorkoutHistory = typeof workoutHistory.$inferSelect;
 export type Meal = typeof meals.$inferSelect;
+export type WorkoutSet = typeof workoutSets.$inferSelect;
 export type WeightEntry = typeof weights.$inferSelect;
 export type Checkin = typeof checkins.$inferSelect;
 export type UserBadge = typeof userBadges.$inferSelect;
