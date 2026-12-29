@@ -7,6 +7,11 @@ name: APK Android
 
 on:
   workflow_dispatch:
+    inputs:
+      teste:
+        description: "Build de teste: gera o APK só como arquivo desta execução, sem publicar a Release"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -58,7 +63,17 @@ jobs:
         env:
           EAS_SKIP_AUTO_FINGERPRINT: "1"
 
+      # Build de teste: não mexe no link "latest", que é o download da página
+      - name: Guardar o APK de teste
+        if: ${{ inputs.teste }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: eu-me-treino-teste-${{ steps.version.outputs.version }}
+          path: eu-me-treino.apk
+          retention-days: 14
+
       - name: Publicar a Release
+        if: ${{ !inputs.teste && github.ref == 'refs/heads/main' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.version }}

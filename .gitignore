@@ -12,6 +12,9 @@ expo-env.d.ts
 # Native
 ios/
 android/
+# código nativo dos módulos locais (não é gerado): precisa ir para o Git
+!modules/**/android/
+modules/**/android/build/
 *.orig.*
 *.jks
 *.p8

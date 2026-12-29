@@ -3,7 +3,7 @@
     "name": "Eu me treino",
     "slug": "eu-me-treino",
     "owner": "francooo",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "eume-treino",
@@ -20,7 +20,7 @@
     },
     "android": {
       "package": "com.eumetreino",
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
         "backgroundColor": "#C7F000",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -51,6 +51,7 @@
         }
       ],
       "@react-native-google-signin/google-signin",
+      "expo-video",
       "expo-background-task",
       [
         "expo-media-library",
