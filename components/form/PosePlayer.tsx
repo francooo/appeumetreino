@@ -26,6 +26,7 @@ const PosePlayer = forwardRef<
     p.timeUpdateEventInterval = 0.04;
   });
   const { isPlaying } = useEvent(player, "playingChange", { isPlaying: player.playing });
+  const { status } = useEvent(player, "statusChange", { status: player.status });
   useEventListener(player, "timeUpdate", ({ currentTime }) => {
     setTime(currentTime * 1000);
     onTime?.(currentTime * 1000);
@@ -47,13 +48,12 @@ const PosePlayer = forwardRef<
 
   return (
     <View style={styles.wrap}>
-      <Pressable
-        onPress={() => (isPlaying ? player.pause() : player.play())}
-        style={[styles.frame, { width: w, height: h }]}
-        accessibilityRole="button"
-        accessibilityLabel={isPlaying ? "Pausar vídeo" : "Reproduzir vídeo"}
-      >
-        <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="fill" nativeControls={false} surfaceType="textureView" />
+      <View style={[styles.frame, { width: w, height: h }]}>
+        {/* O VideoView repassa o toque ao JS por conta própria: fora do Pressable e sem receber toques,
+            para um toque não valer por dois (tocar e pausar em seguida) */}
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="fill" nativeControls={false} surfaceType="textureView" />
+        </View>
         <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
           {points
             ? BONES.filter(([a, b]) => points[a].v >= MIN_VISIBILITY && points[b].v >= MIN_VISIBILITY).map(([a, b]) => (
@@ -80,7 +80,14 @@ const PosePlayer = forwardRef<
             <Icon name="play" size={34} color={Colors.text} strokeWidth={2.4} />
           </View>
         ) : null}
-      </Pressable>
+        <Pressable
+          onPress={() => (player.playing ? player.pause() : player.play())}
+          style={StyleSheet.absoluteFill}
+          accessibilityRole="button"
+          accessibilityLabel={isPlaying ? "Pausar vídeo" : "Reproduzir vídeo"}
+        />
+      </View>
+      {status === "error" ? <Text style={styles.error}>Não foi possível reproduzir este vídeo.</Text> : null}
       <Pressable
         onPress={() => {
           player.playbackRate = slow ? 1 : 0.5;
@@ -113,6 +120,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  error: { fontFamily: "Rubik_500Medium", fontSize: 14, color: Colors.error },
   speed: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.card },
   speedOn: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   speedText: { fontFamily: "Rubik_600SemiBold", fontSize: 14, color: Colors.textSecondary },

@@ -65,10 +65,10 @@ export default function FormLabScreen() {
         </>
       ) : (
         <>
-          <Text style={styles.text}>Escolha um vídeo de até 60 segundos, com o corpo inteiro aparecendo. O vídeo não sai do celular.</Text>
-          <PrimaryButton label="Modelo completo, 30 qps" onPress={() => run("full", 30)} disabled={!isPoseVideoAvailable} />
-          <SecondaryButton label="Modelo leve, 30 qps" onPress={() => run("lite", 30)} disabled={!isPoseVideoAvailable} />
-          <SecondaryButton label="Modelo leve, 15 qps" onPress={() => run("lite", 15)} disabled={!isPoseVideoAvailable} />
+          <Text style={styles.text}>Teste provisório: mede se o seu celular dá conta da análise. Ainda não conta repetições nem dá nota. Escolha um vídeo de até 60 segundos, com o corpo inteiro aparecendo; ele não sai do celular. Depois, toque no vídeo para ver o esqueleto acompanhando o movimento.</Text>
+          <PrimaryButton label="Escolher vídeo e analisar" onPress={() => run("full", 15)} disabled={!isPoseVideoAvailable} />
+          <SecondaryButton label="Comparar: completo, 30 quadros/s" onPress={() => run("full", 30)} disabled={!isPoseVideoAvailable} />
+          <SecondaryButton label="Comparar: leve, 15 quadros/s" onPress={() => run("lite", 15)} disabled={!isPoseVideoAvailable} />
         </>
       )}
       {result ? (
