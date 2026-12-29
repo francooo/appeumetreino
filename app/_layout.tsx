@@ -75,7 +75,8 @@ function RootLayoutNav() {
       <Stack.Screen name="progress-photos" />
       <Stack.Screen name="progress-camera" />
       <Stack.Screen name="progress-compare" />
-      <Stack.Screen name="form-lab" />
+      <Stack.Screen name="form-record" />
+      <Stack.Screen name="form-result" />
       <Stack.Screen name="exercise-progress" />
       <Stack.Screen name="(tabs)" />
     </Stack>

@@ -155,7 +155,7 @@ export default function ProfileScreen() {
           }
           onPress={() => router.push("/medals")}
         />
-        <MenuRow icon="activity" label="Teste da análise de movimento" onPress={() => router.push("/form-lab")} />
+        <MenuRow icon="scan" label="Análise de movimento" onPress={() => router.push("/form-record")} />
         <MenuRow icon="camera" label="Minha evolução em fotos" onPress={() => router.push("/progress-photos")} />
         <MenuRow icon="user" label="Dados pessoais" onPress={() => router.push("/edit-profile")} />
         <MenuRow

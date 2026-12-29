@@ -25,12 +25,14 @@ const FORM_BY_KEY: Record<string, FormExercise> = {
   goblet_squat: "agachamento",
 };
 
-export const FORM_LABEL: Record<FormExercise, string> = {
-  rosca: "Rosca bíceps",
-  remada: "Remada",
-  barra: "Barra fixa",
-  agachamento: "Agachamento",
-};
+/** Escolha direta na tela de análise; `name` é o nome usado nos treinos, para cair na mesma evolução. */
+export const FORM_CHOICES = [
+  { name: "Rosca Biceps", label: "Rosca bíceps" },
+  { name: "Remada Unilateral", label: "Remada unilateral" },
+  { name: "Remada Curvada", label: "Remada curvada" },
+  { name: "Barra Fixa", label: "Barra fixa" },
+  { name: "Agachamento Livre", label: "Agachamento" },
+];
 
 /** Regras de análise do exercício, ou null se ele ainda não tem análise. */
 export const formExerciseOf = (name: string): FormExercise | null => FORM_BY_KEY[exerciseKey(name)] ?? null;

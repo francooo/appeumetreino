@@ -1,14 +1,16 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Colors from "@/constants/colors";
 import Icon from "@/components/Icon";
 import { useApp } from "@/contexts/AppContext";
 import { apiErrorMessage } from "@/hooks/useActivity";
 import { deleteSet, fetchLastSets, saveSet, updateSet } from "@/hooks/useWorkoutSets";
+import { takePendingSet } from "@/lib/formVideos";
 import { isAuthError } from "@/lib/query-client";
 import type { Exercise } from "@/lib/storage";
-import { formatLoad, parseKg, suggestedReps } from "@/shared/exercises";
+import { exerciseKey, formExerciseOf, formatLoad, parseKg, suggestedReps } from "@/shared/exercises";
 import { todayBR } from "@/shared/gamification";
 
 export interface SetRow {
@@ -76,6 +78,21 @@ export default function SetLogger({ exercise, rows, onChange }: Props) {
     }, 500);
     return () => clearInterval(t);
   }, [restUntil]);
+
+  // Voltou da análise pela câmera com a série salva: marca a linha dela
+  useFocusEffect(
+    useCallback(() => {
+      const s = takePendingSet(exerciseKey(exercise.name));
+      if (!s) return;
+      const row: SetRow = { reps: String(s.reps), weight: kgText(s.weightKg), savedId: s.savedId };
+      onChange((list) => (s.setNumber <= list.length ? list.map((r, i) => (i === s.setNumber - 1 ? row : r)) : [...list, row]));
+    }, [exercise.name, onChange]),
+  );
+
+  const analyzeNext = () => {
+    const next = (rows ?? []).findIndex((r) => !r.savedId);
+    router.push({ pathname: "/form-record", params: { exercise: exercise.name, setNumber: String((next < 0 ? (rows?.length ?? 0) : next) + 1) } });
+  };
 
   const patch = (i: number, p: Partial<SetRow>) => onChange((list) => list.map((r, j) => (j === i ? { ...r, ...p } : r)));
 
@@ -194,6 +211,12 @@ export default function SetLogger({ exercise, rows, onChange }: Props) {
           <Text style={styles.addText}>Adicionar série</Text>
         </Pressable>
       ) : null}
+      {formExerciseOf(exercise.name) ? (
+        <Pressable onPress={analyzeNext} style={[styles.add, styles.analyze]} accessibilityRole="button">
+          <Icon name="scan" size={18} color={Colors.text} />
+          <Text style={[styles.addText, { color: Colors.text }]}>Analisar movimento</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -227,5 +250,6 @@ const styles = StyleSheet.create({
   checkBtn: { height: 46, borderRadius: 12, borderWidth: 1, borderColor: Colors.border, alignItems: "center", justifyContent: "center", backgroundColor: Colors.surface },
   checkOn: { backgroundColor: Colors.primary, borderColor: Colors.primary },
   add: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 40 },
+  analyze: { minHeight: 46, borderRadius: 12, backgroundColor: Colors.limeSoft },
   addText: { fontFamily: "Rubik_600SemiBold", fontSize: 14, color: Colors.secondary },
 });
