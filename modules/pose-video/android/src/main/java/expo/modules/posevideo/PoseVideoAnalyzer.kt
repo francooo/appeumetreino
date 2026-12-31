@@ -46,7 +46,6 @@ class PoseVideoAnalyzer(private val context: Context) {
 
   fun analyze(
     uri: Uri,
-    model: String,
     maxFps: Int,
     maxSeconds: Int,
     onProgress: (Double) -> Unit,
@@ -68,7 +67,7 @@ class PoseVideoAnalyzer(private val context: Context) {
       val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else 0L
       if (durationUs > maxSeconds * 1_000_000L + 500_000L) throw PoseVideoException("Vídeo com mais de $maxSeconds segundos")
 
-      landmarker = createLandmarker(model)
+      landmarker = createLandmarker()
       format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
       codec = MediaCodec.createDecoderByType(mime)
       codec.configure(format, null, null, 0)
@@ -163,10 +162,9 @@ class PoseVideoAnalyzer(private val context: Context) {
 
   private fun quantize(v: Float): Short = (v * SCALE).toInt().coerceIn(-32768, 32767).toShort()
 
-  private fun createLandmarker(model: String): PoseLandmarker {
-    val name = if (model == "lite") "lite" else "full"
+  private fun createLandmarker(): PoseLandmarker {
     // via buffer: funciona mesmo que o empacotador comprima o arquivo
-    val bytes = context.assets.open("pose_landmarker_$name.task").use { it.readBytes() }
+    val bytes = context.assets.open("pose_landmarker_full.task").use { it.readBytes() }
     val buffer = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder())
     buffer.put(bytes)
     buffer.rewind()

@@ -176,7 +176,7 @@ export default function ProfileScreen() {
           onPress={() =>
             Alert.alert(
               "Eu me treino",
-              `Versão ${Constants.expoConfig?.version ?? ""}\nSeu treino personalizado com o que você tem em casa.`,
+              `Versão ${Constants.expoConfig?.version ?? ""} (${Constants.expoConfig?.android?.versionCode ?? ""})\nSeu treino personalizado com o que você tem em casa.`,
             )
           }
         />

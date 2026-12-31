@@ -107,7 +107,7 @@ export default function FormRecordScreen() {
     activateKeepAwakeAsync(KEEP_AWAKE).catch(() => {});
     try {
       const heightCm = parseHeight(heightText) ?? null;
-      const raw = await analyzeVideo(uri, { model: "full", maxFps: 15, maxSeconds: MAX_SECONDS }, (p) => alive.current && setProgress(p));
+      const raw = await analyzeVideo(uri, { maxFps: 15, maxSeconds: MAX_SECONDS }, (p) => alive.current && setProgress(p));
       if (!alive.current) return;
       const result = analyzeForm(decodePoseVideo(raw), formExerciseOf(name)!, heightCm);
       const meta = saveFormVideo(userId, uri, raw, {

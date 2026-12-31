@@ -13,7 +13,6 @@ export interface RawPoseVideo {
 }
 
 export interface AnalyzeOptions {
-  model?: "lite" | "full";
   maxFps?: number;
   maxSeconds?: number;
 }

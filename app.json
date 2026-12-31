@@ -20,7 +20,7 @@
     },
     "android": {
       "package": "com.eumetreino",
-      "versionCode": 7,
+      "versionCode": 8,
       "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#C7F000",
@@ -54,6 +54,7 @@
       "@react-native-google-signin/google-signin",
       "expo-video",
       "expo-background-task",
+      "./plugins/withSmallerApk",
       [
         "expo-media-library",
         {

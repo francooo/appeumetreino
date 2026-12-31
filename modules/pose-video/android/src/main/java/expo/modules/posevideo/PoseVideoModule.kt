@@ -14,7 +14,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
 class AnalyzeOptions : Record {
-  @Field val model: String = "full"
   @Field val maxFps: Int = 30
   @Field val maxSeconds: Int = 60
 }
@@ -38,7 +37,7 @@ class PoseVideoModule : Module() {
         withContext(Dispatchers.Default) {
           var lastPercent = -1
           val r = PoseVideoAnalyzer(context).analyze(
-            Uri.parse(uri), options.model, options.maxFps, options.maxSeconds,
+            Uri.parse(uri), options.maxFps, options.maxSeconds,
             onProgress = { p ->
               val percent = (p * 100).toInt()
               if (percent != lastPercent) {

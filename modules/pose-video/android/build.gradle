@@ -9,7 +9,6 @@ version = '1.0.0'
 // Modelos do MediaPipe Pose Landmarker (Google, Apache 2.0): baixados no build, com versão e
 // sha256 fixos, para não guardar binários no Git. Vão dentro do APK (a análise roda sem internet).
 def poseModels = [
-  'lite': '59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a',
   'full': '5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1',
 ]
 def modelsDir = layout.buildDirectory.dir('generated/poseModels').get().asFile
