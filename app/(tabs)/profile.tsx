@@ -155,6 +155,7 @@ export default function ProfileScreen() {
           }
           onPress={() => router.push("/medals")}
         />
+        <MenuRow icon="scan" label="Análise de movimento" onPress={() => router.push("/form-record")} />
         <MenuRow icon="camera" label="Minha evolução em fotos" onPress={() => router.push("/progress-photos")} />
         <MenuRow icon="user" label="Dados pessoais" onPress={() => router.push("/edit-profile")} />
         <MenuRow
@@ -175,7 +176,7 @@ export default function ProfileScreen() {
           onPress={() =>
             Alert.alert(
               "Eu me treino",
-              `Versão ${Constants.expoConfig?.version ?? ""}\nSeu treino personalizado com o que você tem em casa.`,
+              `Versão ${Constants.expoConfig?.version ?? ""} (${Constants.expoConfig?.android?.versionCode ?? ""})\nSeu treino personalizado com o que você tem em casa.`,
             )
           }
         />

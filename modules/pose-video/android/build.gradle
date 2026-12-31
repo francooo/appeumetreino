@@ -1,0 +1,48 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.eumetreino.posevideo'
+version = '1.0.0'
+
+// Modelos do MediaPipe Pose Landmarker (Google, Apache 2.0): baixados no build, com versão e
+// sha256 fixos, para não guardar binários no Git. Vão dentro do APK (a análise roda sem internet).
+def poseModels = [
+  'full': '5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1',
+]
+def modelsDir = layout.buildDirectory.dir('generated/poseModels').get().asFile
+
+def downloadPoseModels = tasks.register('downloadPoseModels') {
+  outputs.dir(modelsDir)
+  doLast {
+    modelsDir.mkdirs()
+    poseModels.each { name, sha ->
+      def file = new File(modelsDir, "pose_landmarker_${name}.task")
+      def digest = { f -> java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString() }
+      if (!file.exists() || digest(file) != sha) {
+        def url = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${name}/float16/1/pose_landmarker_${name}.task"
+        new URL(url).withInputStream { input -> file.withOutputStream { it << input } }
+        if (digest(file) != sha) {
+          file.delete()
+          throw new GradleException("Modelo de pose ${name}: sha256 diferente do esperado")
+        }
+      }
+    }
+  }
+}
+
+android {
+  namespace "expo.modules.posevideo"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+  sourceSets.main.assets.srcDirs += [modelsDir]
+}
+
+tasks.named('preBuild').configure { dependsOn(downloadPoseModels) }
+
+dependencies {
+  implementation 'com.google.mediapipe:tasks-vision:0.10.35'
+}

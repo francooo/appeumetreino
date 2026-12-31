@@ -19,6 +19,7 @@ import type { Exercise, Workout } from "@/lib/storage";
 import { getExerciseImage } from "@/lib/workout-generator";
 import { PrimaryButton } from "@/components/ui/Buttons";
 import { BackButton } from "@/components/ui/Layout";
+import { formExerciseOf, isTimed } from "@/shared/exercises";
 
 function Metric({ icon, value, label }: { icon: IconName; value: string; label?: string }) {
   return (
@@ -143,6 +144,30 @@ export default function ExerciseDetailScreen() {
             <Text style={styles.stepText}>{step}</Text>
           </View>
         ))}
+
+        {exercise.name && !isTimed(exercise.reps) ? (
+          <Pressable
+            onPress={() => router.push({ pathname: "/exercise-progress", params: { exercise: exercise.name } })}
+            style={({ pressed }) => [styles.video, pressed && { opacity: 0.8 }]}
+            accessibilityRole="button"
+          >
+            <Icon name="trend-up" size={24} color={Colors.secondary} />
+            <Text style={styles.videoText}>Ver minha evolução</Text>
+            <Icon name="chevron-right" size={20} color={Colors.textSecondary} />
+          </Pressable>
+        ) : null}
+
+        {exercise.name && formExerciseOf(exercise.name) ? (
+          <Pressable
+            onPress={() => router.push({ pathname: "/form-record", params: { exercise: exercise.name } })}
+            style={({ pressed }) => [styles.video, pressed && { opacity: 0.8 }]}
+            accessibilityRole="button"
+          >
+            <Icon name="scan" size={24} color={Colors.secondary} />
+            <Text style={styles.videoText}>Analisar movimento</Text>
+            <Icon name="chevron-right" size={20} color={Colors.textSecondary} />
+          </Pressable>
+        ) : null}
 
         <Pressable
           onPress={openYoutube}
